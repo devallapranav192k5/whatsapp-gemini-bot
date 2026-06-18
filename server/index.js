@@ -1,67 +1,88 @@
-require("dotenv").config();
 const express = require("express");
 const bodyParser = require("body-parser");
-const twilio = require("twilio");
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require("@google/generative-ai");
 
 const app = express();
-
 app.use(bodyParser.urlencoded({ extended: false }));
+app.use(bodyParser.json());
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// Initialize Gemini
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-app.get("/", (req, res) => {
-  res.send("🚀 $0 AI Dispatch Bot Server is Online!");
-});
+// Helper to clean up Gemini's markdown output if it wraps JSON
+function cleanJsonString(str) {
+  return str
+    .replace(/```json/g, "")
+    .replace(/```/g, "")
+    .trim();
+}
 
 app.post("/webhook", async (req, res) => {
-  const incomingMessage = req.body.Body;
-  const senderNumber = req.body.From;
-  const twiml = new twilio.twiml.MessagingResponse();
+  const incomingMsg = req.body.Body || "";
+  const fromNumber = req.body.From || "";
 
-  console.log(`\n📥 Incoming text from ${senderNumber}: "${incomingMessage}"`);
+  console.log(`\n📥 Dispatch request from ${fromNumber}: "${incomingMsg}"`);
 
-  try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const prompt = `You are a smart dispatch assistant. Respond to this message in 3 sentences or less: "${incomingMessage}"`;
+  // System Prompt forcing Gemini to act as a structured data extractor
+  const systemInstruction = `
+    You are an advanced AI Dispatch Coordinator. Your job is to analyze incoming text messages from clients or field workers and extract structured information.
 
-    let aiResponse = "";
-    let attempts = 3; // The bot will try 3 times before giving up
+    You must always respond in a valid JSON format containing exactly two keys:
+    1. "whatsappReply": A concise, reassuring, and professional reply (under 3 sentences) to send back to the user confirming their request has been logged.
+    2. "structuredData": An object containing the extracted details from the user's message. Use null for fields that cannot be found.
+       - "clientName": Name of the person messaging.
+       - "issueType": Category (e.g., Plumbing, Electrical, HVAC, Delivery, Emergency).
+       - "urgency": Critical, High, Medium, or Low.
+       - "location": Any addresses, room numbers, or landmarks mentioned.
+       - "details": A short summary of the specific problem.
+  `;
 
-    // Auto-Retry Loop for Google Server Crashes
-    while (attempts > 0) {
-      try {
-        console.log(`🧠 Processing via Gemini... (Attempt ${4 - attempts}/3)`);
-        const result = await model.generateContent(prompt);
-        aiResponse = result.response.text();
-        break; // Success! Break out of the loop.
-      } catch (err) {
-        if (err.status === 503 && attempts > 1) {
-          console.log(
-            `⚠️ Google is currently overloaded (503). Retrying in 2 seconds...`,
-          );
-          await new Promise((resolve) => setTimeout(resolve, 2000)); // Wait 2 seconds
-          attempts--;
-        } else {
-          throw err; // If it's not a 503, or we are out of tries, throw the error
-        }
+  let attempts = 0;
+  let success = false;
+  let botResponse = "System temporarily busy. Your request has been queued.";
+
+  while (attempts < 3 && !success) {
+    attempts++;
+    try {
+      const model = ai.getGenerativeModel({
+        model: "gemini-2.5-flash",
+        systemInstruction: systemInstruction,
+      });
+
+      const result = await model.generateContent(incomingMsg);
+      const rawText = result.response.text();
+
+      // Parse the JSON output from Gemini
+      const cleanJson = cleanJsonString(rawText);
+      const parsedData = JSON.parse(cleanJson);
+
+      // Log the extracted backend data to your server console
+      console.log("🧠 Successfully Extracted Data:");
+      console.dir(parsedData.structuredData, { depth: null });
+
+      // Extract the user reply text
+      botResponse = parsedData.whatsappReply;
+      success = true;
+    } catch (error) {
+      console.error(`⚠️ Attempt ${attempts} failed:`, error.message);
+      if (attempts >= 3) {
+        botResponse =
+          "We are currently experiencing high volume, but your message has been logged.";
       }
     }
-
-    console.log(`🤖 Gemini says: "${aiResponse}"`);
-
-    twiml.message(aiResponse);
-    res.type("text/xml");
-    res.send(twiml.toString());
-  } catch (error) {
-    console.error("❌ AI Core Error:", error.message);
-    twiml.message("System overload. Please try sending your message again.");
-    res.type("text/xml");
-    res.send(twiml.toString());
   }
+
+  // Send the TwiML response back to Twilio to route to WhatsApp
+  const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+  <Response>
+      <Message>${botResponse}</Message>
+  </Response>`;
+
+  res.type("text/xml");
+  res.send(twiml);
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT} - Ready for Twilio Webhooks!`);
+  console.log(`🚀 Dispatch Engine live on port ${PORT}`);
 });
