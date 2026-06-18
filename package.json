@@ -10,6 +10,7 @@
     "body-parser": "latest",
     "dotenv": "latest",
     "express": "latest",
+    "mongoose": "latest",
     "twilio": "latest"
   }
 }

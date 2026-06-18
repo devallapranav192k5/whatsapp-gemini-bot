@@ -1,6 +1,7 @@
 const express = require("express");
 const bodyParser = require("body-parser");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
+const mongoose = require("mongoose");
 
 const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
@@ -8,8 +9,36 @@ app.use(bodyParser.json());
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-// 🧠 The Memory Bank: A Map to hold conversation history for different phone numbers
-const memoryBank = new Map();
+// ---------------------------------------------------------
+// 🗄️ MONGODB SETUP
+// ---------------------------------------------------------
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(() => console.log("🟢 MongoDB Atlas Connected Successfully!"))
+  .catch((err) => console.error("🔴 MongoDB Connection Error:", err));
+
+// 1. User Profile Schema (Remembers Clients permanently)
+const userSchema = new mongoose.Schema({
+  phoneNumber: String,
+  role: { type: String, default: "Client" }, // Easily update to 'Subscriber' or 'Buyer' later
+  history: [String], // Permanent conversation memory
+  createdAt: { type: Date, default: Date.now },
+});
+const User = mongoose.model("User", userSchema);
+
+// 2. Dispatch Ticket Schema (Saves the JSON data)
+const ticketSchema = new mongoose.Schema({
+  phoneNumber: String,
+  clientName: String,
+  issueType: String,
+  urgency: String,
+  location: String,
+  details: String,
+  status: { type: String, default: "Open" },
+  createdAt: { type: Date, default: Date.now },
+});
+const Ticket = mongoose.model("Ticket", ticketSchema);
+// ---------------------------------------------------------
 
 function cleanJsonString(str) {
   return str
@@ -24,22 +53,18 @@ app.post("/webhook", async (req, res) => {
 
   console.log(`\n📥 Message from ${fromNumber}: "${incomingMsg}"`);
 
-  // Initialize memory for this specific phone number if it doesn't exist yet
-  if (!memoryBank.has(fromNumber)) {
-    memoryBank.set(fromNumber, []);
+  // 1. FIND OR CREATE USER IN DATABASE
+  let user = await User.findOne({ phoneNumber: fromNumber });
+  if (!user) {
+    user = new User({ phoneNumber: fromNumber, history: [] });
+    console.log(`👤 New user profile created for ${fromNumber}`);
   }
 
-  // Retrieve this user's history and add their latest message
-  const userHistory = memoryBank.get(fromNumber);
-  userHistory.push(`Client: ${incomingMsg}`);
+  // 2. UPDATE MEMORY
+  user.history.push(`Client: ${incomingMsg}`);
+  if (user.history.length > 10) user.history.shift(); // Keep context window clean
 
-  // Keep only the last 10 messages so the AI context window stays fast and clean
-  if (userHistory.length > 10) {
-    userHistory.shift();
-  }
-
-  // Flatten the array into a readable script for the AI
-  const conversationContext = userHistory.join("\n");
+  const conversationContext = user.history.join("\n");
 
   const systemInstruction = `
     You are an advanced AI Dispatch Coordinator. 
@@ -58,39 +83,40 @@ app.post("/webhook", async (req, res) => {
        - "details": Summary of the problem.
   `;
 
-  let attempts = 0;
-  let success = false;
   let botResponse = "System temporarily busy.";
 
-  while (attempts < 3 && !success) {
-    attempts++;
-    try {
-      const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
-        systemInstruction: systemInstruction,
+  try {
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      systemInstruction: systemInstruction,
+    });
+
+    const result = await model.generateContent(incomingMsg);
+    const parsedData = JSON.parse(cleanJsonString(result.response.text()));
+
+    botResponse = parsedData.whatsappReply;
+
+    // 3. SAVE TICKET TO MONGODB IF DATA EXISTS
+    if (parsedData.structuredData && parsedData.structuredData.issueType) {
+      const newTicket = new Ticket({
+        phoneNumber: fromNumber,
+        clientName: parsedData.structuredData.clientName,
+        issueType: parsedData.structuredData.issueType,
+        urgency: parsedData.structuredData.urgency,
+        location: parsedData.structuredData.location,
+        details: parsedData.structuredData.details,
       });
-
-      const result = await model.generateContent(incomingMsg);
-      const rawText = result.response.text();
-
-      const cleanJson = cleanJsonString(rawText);
-      const parsedData = JSON.parse(cleanJson);
-
-      console.log("🧠 Current Extracted State:");
-      console.dir(parsedData.structuredData, { depth: null });
-
-      botResponse = parsedData.whatsappReply;
-
-      // Save the bot's outgoing reply to the memory bank so it remembers what it said
-      userHistory.push(`Dispatcher: ${botResponse}`);
-      success = true;
-    } catch (error) {
-      console.error(`⚠️ Attempt ${attempts} failed:`, error.message);
-      if (attempts >= 3) {
-        botResponse =
-          "We are experiencing high volume, but your message is logged.";
-      }
+      await newTicket.save();
+      console.log("🎫 New Dispatch Ticket saved to MongoDB!");
     }
+
+    // 4. SAVE BOT REPLY TO DB HISTORY
+    user.history.push(`Dispatcher: ${botResponse}`);
+    await user.save();
+  } catch (error) {
+    console.error(`⚠️ AI Processing Error:`, error.message);
+    botResponse =
+      "We are currently experiencing high volume, but your message is logged.";
   }
 
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -104,5 +130,5 @@ app.post("/webhook", async (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 Memory Dispatch Engine live on port ${PORT}`);
+  console.log(`🚀 Final Production Engine live on port ${PORT}`);
 });
