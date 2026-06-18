@@ -6,10 +6,11 @@ const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 
-// Initialize Gemini (Corrected Class Name)
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-// Helper to clean up Gemini's markdown output if it wraps JSON
+// 🧠 The Memory Bank: A Map to hold conversation history for different phone numbers
+const memoryBank = new Map();
+
 function cleanJsonString(str) {
   return str
     .replace(/```json/g, "")
@@ -21,25 +22,45 @@ app.post("/webhook", async (req, res) => {
   const incomingMsg = req.body.Body || "";
   const fromNumber = req.body.From || "";
 
-  console.log(`\n📥 Dispatch request from ${fromNumber}: "${incomingMsg}"`);
+  console.log(`\n📥 Message from ${fromNumber}: "${incomingMsg}"`);
 
-  // System Prompt forcing Gemini to act as a structured data extractor
+  // Initialize memory for this specific phone number if it doesn't exist yet
+  if (!memoryBank.has(fromNumber)) {
+    memoryBank.set(fromNumber, []);
+  }
+
+  // Retrieve this user's history and add their latest message
+  const userHistory = memoryBank.get(fromNumber);
+  userHistory.push(`Client: ${incomingMsg}`);
+
+  // Keep only the last 10 messages so the AI context window stays fast and clean
+  if (userHistory.length > 10) {
+    userHistory.shift();
+  }
+
+  // Flatten the array into a readable script for the AI
+  const conversationContext = userHistory.join("\n");
+
   const systemInstruction = `
-    You are an advanced AI Dispatch Coordinator. Your job is to analyze incoming text messages from clients or field workers and extract structured information.
+    You are an advanced AI Dispatch Coordinator. 
 
-    You must always respond in a valid JSON format containing exactly two keys:
-    1. "whatsappReply": A concise, reassuring, and professional reply (under 3 sentences) to send back to the user confirming their request has been logged.
-    2. "structuredData": An object containing the extracted details from the user's message. Use null for fields that cannot be found.
-       - "clientName": Name of the person messaging.
-       - "issueType": Category (e.g., Plumbing, Electrical, HVAC, Delivery, Emergency).
+    Here is the recent conversation history with this client:
+    ${conversationContext}
+
+    Analyze the LATEST message in the context of the history above. 
+    You must respond in a valid JSON format containing exactly two keys:
+    1. "whatsappReply": A conversational, helpful reply back to the user addressing their latest message.
+    2. "structuredData": The extracted details from the user's situation. Continually update these fields if new information is provided.
+       - "clientName": Name of the person.
+       - "issueType": Category (Plumbing, Electrical, etc.).
        - "urgency": Critical, High, Medium, or Low.
-       - "location": Any addresses, room numbers, or landmarks mentioned.
-       - "details": A short summary of the specific problem.
+       - "location": Address or room.
+       - "details": Summary of the problem.
   `;
 
   let attempts = 0;
   let success = false;
-  let botResponse = "System temporarily busy. Your request has been queued.";
+  let botResponse = "System temporarily busy.";
 
   while (attempts < 3 && !success) {
     attempts++;
@@ -52,27 +73,26 @@ app.post("/webhook", async (req, res) => {
       const result = await model.generateContent(incomingMsg);
       const rawText = result.response.text();
 
-      // Parse the JSON output from Gemini
       const cleanJson = cleanJsonString(rawText);
       const parsedData = JSON.parse(cleanJson);
 
-      // Log the extracted backend data to your server console
-      console.log("🧠 Successfully Extracted Data:");
+      console.log("🧠 Current Extracted State:");
       console.dir(parsedData.structuredData, { depth: null });
 
-      // Extract the user reply text
       botResponse = parsedData.whatsappReply;
+
+      // Save the bot's outgoing reply to the memory bank so it remembers what it said
+      userHistory.push(`Dispatcher: ${botResponse}`);
       success = true;
     } catch (error) {
       console.error(`⚠️ Attempt ${attempts} failed:`, error.message);
       if (attempts >= 3) {
         botResponse =
-          "We are currently experiencing high volume, but your message has been logged.";
+          "We are experiencing high volume, but your message is logged.";
       }
     }
   }
 
-  // Send the TwiML response back to Twilio to route to WhatsApp
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
   <Response>
       <Message>${botResponse}</Message>
@@ -84,5 +104,5 @@ app.post("/webhook", async (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 Dispatch Engine live on port ${PORT}`);
+  console.log(`🚀 Memory Dispatch Engine live on port ${PORT}`);
 });
