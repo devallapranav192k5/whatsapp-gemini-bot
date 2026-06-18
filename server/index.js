@@ -1,13 +1,13 @@
 const express = require("express");
 const bodyParser = require("body-parser");
-const { GoogleGenAI } = require("@google/generative-ai");
+const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 
-// Initialize Gemini
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+// Initialize Gemini (Corrected Class Name)
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 // Helper to clean up Gemini's markdown output if it wraps JSON
 function cleanJsonString(str) {
@@ -44,7 +44,7 @@ app.post("/webhook", async (req, res) => {
   while (attempts < 3 && !success) {
     attempts++;
     try {
-      const model = ai.getGenerativeModel({
+      const model = genAI.getGenerativeModel({
         model: "gemini-2.5-flash",
         systemInstruction: systemInstruction,
       });
