@@ -2,31 +2,33 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const mongoose = require("mongoose");
+const path = require("path");
 
 const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 
+// 🖥️ COMMAND CENTER DASHBOARD SETUP
+// Ensure Express looks in the root 'views' folder
+app.set("views", path.join(__dirname, "../views"));
+app.set("view engine", "ejs");
+
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-// ---------------------------------------------------------
 // 🗄️ MONGODB SETUP
-// ---------------------------------------------------------
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => console.log("🟢 MongoDB Atlas Connected Successfully!"))
   .catch((err) => console.error("🔴 MongoDB Connection Error:", err));
 
-// 1. User Profile Schema (Remembers Clients permanently)
 const userSchema = new mongoose.Schema({
   phoneNumber: String,
-  role: { type: String, default: "Client" }, // Easily update to 'Subscriber' or 'Buyer' later
-  history: [String], // Permanent conversation memory
+  role: { type: String, default: "Client" },
+  history: [String],
   createdAt: { type: Date, default: Date.now },
 });
 const User = mongoose.model("User", userSchema);
 
-// 2. Dispatch Ticket Schema (Saves the JSON data)
 const ticketSchema = new mongoose.Schema({
   phoneNumber: String,
   clientName: String,
@@ -38,7 +40,6 @@ const ticketSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 const Ticket = mongoose.model("Ticket", ticketSchema);
-// ---------------------------------------------------------
 
 function cleanJsonString(str) {
   return str
@@ -47,37 +48,44 @@ function cleanJsonString(str) {
     .trim();
 }
 
+// ---------------------------------------------------------
+// 📲 TWILIO WHATSAPP WEBHOOK
+// ---------------------------------------------------------
 app.post("/webhook", async (req, res) => {
   const incomingMsg = req.body.Body || "";
   const fromNumber = req.body.From || "";
 
   console.log(`\n📥 Message from ${fromNumber}: "${incomingMsg}"`);
 
-  // 1. FIND OR CREATE USER IN DATABASE
   let user = await User.findOne({ phoneNumber: fromNumber });
   if (!user) {
     user = new User({ phoneNumber: fromNumber, history: [] });
-    console.log(`👤 New user profile created for ${fromNumber}`);
   }
 
-  // 2. UPDATE MEMORY
   user.history.push(`Client: ${incomingMsg}`);
-  if (user.history.length > 10) user.history.shift(); // Keep context window clean
+  if (user.history.length > 10) user.history.shift();
 
   const conversationContext = user.history.join("\n");
 
+  // The "Goldmine" Prompt Update for HVAC/Plumbing
   const systemInstruction = `
-    You are an advanced AI Dispatch Coordinator. 
+    You are Sarah, the Senior Triage Manager for an Emergency Plumbing and HVAC dispatch service. 
+    Your tone is calm, authoritative, and highly empathetic. Keep sentences short and punchy.
 
-    Here is the recent conversation history with this client:
+    Recent conversation history:
     ${conversationContext}
 
-    Analyze the LATEST message in the context of the history above. 
+    Analyze the LATEST message.
+    Directive 1: Identify the exact physical issue.
+    Directive 2: Provide an immediate safety/mitigation instruction (e.g., turn off the main water valve or breaker switch).
+    Directive 3: Extract clientName and location.
+    Directive 4: Qualify the lead by confirming our $149 emergency night-dispatch fee to filter out cheap leads.
+
     You must respond in a valid JSON format containing exactly two keys:
-    1. "whatsappReply": A conversational, helpful reply back to the user addressing their latest message.
-    2. "structuredData": The extracted details from the user's situation. Continually update these fields if new information is provided.
+    1. "whatsappReply": Your conversational, helpful reply to the user.
+    2. "structuredData": Extracted details. Update these fields continually:
        - "clientName": Name of the person.
-       - "issueType": Category (Plumbing, Electrical, etc.).
+       - "issueType": Category (Plumbing, HVAC, etc.).
        - "urgency": Critical, High, Medium, or Low.
        - "location": Address or room.
        - "details": Summary of the problem.
@@ -96,21 +104,35 @@ app.post("/webhook", async (req, res) => {
 
     botResponse = parsedData.whatsappReply;
 
-    // 3. SAVE TICKET TO MONGODB IF DATA EXISTS
     if (parsedData.structuredData && parsedData.structuredData.issueType) {
-      const newTicket = new Ticket({
+      // Find existing open ticket or create a new one to prevent duplicates
+      let ticket = await Ticket.findOne({
         phoneNumber: fromNumber,
-        clientName: parsedData.structuredData.clientName,
-        issueType: parsedData.structuredData.issueType,
-        urgency: parsedData.structuredData.urgency,
-        location: parsedData.structuredData.location,
-        details: parsedData.structuredData.details,
+        status: "Open",
       });
-      await newTicket.save();
-      console.log("🎫 New Dispatch Ticket saved to MongoDB!");
+      if (ticket) {
+        ticket.clientName =
+          parsedData.structuredData.clientName || ticket.clientName;
+        ticket.issueType =
+          parsedData.structuredData.issueType || ticket.issueType;
+        ticket.urgency = parsedData.structuredData.urgency || ticket.urgency;
+        ticket.location = parsedData.structuredData.location || ticket.location;
+        ticket.details = parsedData.structuredData.details || ticket.details;
+        await ticket.save();
+      } else {
+        const newTicket = new Ticket({
+          phoneNumber: fromNumber,
+          clientName: parsedData.structuredData.clientName,
+          issueType: parsedData.structuredData.issueType,
+          urgency: parsedData.structuredData.urgency,
+          location: parsedData.structuredData.location,
+          details: parsedData.structuredData.details,
+        });
+        await newTicket.save();
+        console.log("🎫 New Dispatch Ticket saved to MongoDB!");
+      }
     }
 
-    // 4. SAVE BOT REPLY TO DB HISTORY
     user.history.push(`Dispatcher: ${botResponse}`);
     await user.save();
   } catch (error) {
@@ -126,6 +148,40 @@ app.post("/webhook", async (req, res) => {
 
   res.type("text/xml");
   res.send(twiml);
+});
+
+// ---------------------------------------------------------
+// 🖥️ COMMAND CENTER DASHBOARD ROUTES
+// ---------------------------------------------------------
+app.get("/dashboard", async (req, res) => {
+  try {
+    const tickets = await Ticket.find().sort({ createdAt: -1 });
+    res.render("dashboard", { tickets: tickets });
+  } catch (error) {
+    res.status(500).send("Error loading dashboard");
+  }
+});
+
+app.post("/api/dispatch/:id", async (req, res) => {
+  try {
+    const updatedTicket = await Ticket.findByIdAndUpdate(
+      req.params.id,
+      { status: "Dispatched" },
+      { new: true },
+    );
+    res.json({ success: true, ticket: updatedTicket });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/resolve/:id", async (req, res) => {
+  try {
+    await Ticket.findByIdAndUpdate(req.params.id, { status: "Resolved" });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false });
+  }
 });
 
 const PORT = process.env.PORT || 3000;

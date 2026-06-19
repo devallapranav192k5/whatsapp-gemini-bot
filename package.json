@@ -11,6 +11,7 @@
     "dotenv": "latest",
     "express": "latest",
     "mongoose": "latest",
+    "ejs": "latest",
     "twilio": "latest"
   }
 }
