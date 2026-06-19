@@ -21,10 +21,9 @@ mongoose
   .catch((err) => console.error("🔴 MongoDB Connection Error:", err));
 
 // =========================================================
-// 🗄️ SAAS MULTI-TENANT DATABASE SCHEMAS (PHASE 1)
+// 🗄️ SAAS MULTI-TENANT DATABASE SCHEMAS
 // =========================================================
 
-// 1. The Organization (Your paying client)
 const organizationSchema = new mongoose.Schema({
   businessName: { type: String, required: true },
   twilioNumber: { type: String, required: true, unique: true },
@@ -34,7 +33,6 @@ const organizationSchema = new mongoose.Schema({
 });
 const Organization = mongoose.model("Organization", organizationSchema);
 
-// 2. The User (The customer texting)
 const userSchema = new mongoose.Schema({
   organizationId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -45,11 +43,9 @@ const userSchema = new mongoose.Schema({
   history: [String],
   createdAt: { type: Date, default: Date.now },
 });
-// Prevents data bleeding between companies
 userSchema.index({ organizationId: 1, phoneNumber: 1 }, { unique: true });
 const User = mongoose.model("User", userSchema);
 
-// 3. The Ticket
 const ticketSchema = new mongoose.Schema({
   organizationId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -62,6 +58,7 @@ const ticketSchema = new mongoose.Schema({
   urgency: String,
   location: String,
   details: String,
+  essentialTools: [String], // 🧰 NEW: Predictive Loadout Array
   status: { type: String, default: "Open" },
   createdAt: { type: Date, default: Date.now },
 });
@@ -75,14 +72,11 @@ function cleanJsonString(str) {
 }
 
 // ---------------------------------------------------------
-// 🛠️ TEMPORARY SETUP ROUTE (Creates your first Client)
+// 🛠️ TEMPORARY SETUP ROUTE
 // ---------------------------------------------------------
 app.get("/setup", async (req, res) => {
   try {
-    // Replace this string with YOUR exact Twilio Sandbox WhatsApp number
-    // Format is usually: 'whatsapp:+14155238886'
     const myTwilioNumber = "whatsapp:+14155238886";
-
     let org = await Organization.findOne({ twilioNumber: myTwilioNumber });
     if (!org) {
       org = new Organization({
@@ -93,7 +87,7 @@ app.get("/setup", async (req, res) => {
       });
       await org.save();
       return res.send(
-        `✅ Success! Setup complete. Organization "${org.businessName}" created and bound to ${myTwilioNumber}. You can now text the bot.`,
+        `✅ Success! Setup complete. Organization "${org.businessName}" created.`,
       );
     }
     res.send(`Already setup! Organization "${org.businessName}" is active.`);
@@ -115,36 +109,28 @@ app.post("/webhook", async (req, res) => {
   );
 
   try {
-    // 1. TENANT ROUTING
     const org = await Organization.findOne({ twilioNumber: twilioNumber });
-
-    if (!org) {
-      console.error(
-        `🚨 ALERT: Unregistered Twilio Number used: ${twilioNumber}`,
-      );
+    if (!org)
       return res
         .type("text/xml")
         .send("<Response><Message>Service unavailable.</Message></Response>");
-    }
 
-    // 2. FIND OR CREATE USER (Locked to Organization)
     let user = await User.findOne({
       organizationId: org._id,
       phoneNumber: customerNumber,
     });
-    if (!user) {
+    if (!user)
       user = new User({
         organizationId: org._id,
         phoneNumber: customerNumber,
         history: [],
       });
-    }
 
     user.history.push(`Client: ${incomingMsg}`);
     if (user.history.length > 10) user.history.shift();
     const conversationContext = user.history.join("\n");
 
-    // 3. DYNAMIC SYSTEM INSTRUCTION
+    // 🧠 UPGRADED PROMPT: Now predicting essential tools
     const systemInstruction = `
       You are Sarah, the Senior Triage Manager for ${org.businessName}, an Emergency Plumbing and HVAC dispatch service. 
       Your tone is calm, authoritative, and highly empathetic. Keep sentences short and punchy.
@@ -159,13 +145,14 @@ app.post("/webhook", async (req, res) => {
       Directive 4: Qualify the lead by confirming our ${org.dispatchFee} emergency dispatch fee.
 
       You must respond in a valid JSON format containing exactly two keys:
-      1. "whatsappReply": Your conversational reply.
+      1. "whatsappReply": Your conversational reply to the client.
       2. "structuredData": Extracted details:
          - "clientName"
          - "issueType"
          - "urgency"
          - "location"
          - "details"
+         - "essentialTools": An array of 3 to 4 specific, mandatory physical tools or parts the technician must pack in the truck to solve this exact issue (e.g., ["Submersible Pump", "Shop Vac", "PEX Crimp Tool"]). Keep tool names short.
     `;
 
     const model = genAI.getGenerativeModel({
@@ -177,7 +164,6 @@ app.post("/webhook", async (req, res) => {
 
     const botResponse = parsedData.whatsappReply;
 
-    // 4. SAVE TICKET (Locked to Organization)
     if (parsedData.structuredData && parsedData.structuredData.issueType) {
       let ticket = await Ticket.findOne({
         organizationId: org._id,
@@ -192,6 +178,8 @@ app.post("/webhook", async (req, res) => {
         ticket.urgency = parsedData.structuredData.urgency || ticket.urgency;
         ticket.location = parsedData.structuredData.location || ticket.location;
         ticket.details = parsedData.structuredData.details || ticket.details;
+        ticket.essentialTools =
+          parsedData.structuredData.essentialTools || ticket.essentialTools;
         await ticket.save();
       } else {
         const newTicket = new Ticket({
@@ -202,9 +190,12 @@ app.post("/webhook", async (req, res) => {
           urgency: parsedData.structuredData.urgency,
           location: parsedData.structuredData.location,
           details: parsedData.structuredData.details,
+          essentialTools: parsedData.structuredData.essentialTools || [],
         });
         await newTicket.save();
-        console.log(`🎫 New Ticket saved for Tenant: ${org.businessName}`);
+        console.log(
+          `🎫 New Ticket saved with Tool Loadout for Tenant: ${org.businessName}`,
+        );
       }
     }
 
