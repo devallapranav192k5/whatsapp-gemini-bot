@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>God Mode - Authentication</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style> body { background-color: #000000; color: #00ff00; font-family: monospace; } </style>
+</head>
+<body class="h-screen flex items-center justify-center">
+    <div class="w-full max-w-md p-8 border border-green-800 shadow-[0_0_15px_rgba(0,255,0,0.2)]">
+
+        <h2 class="text-2xl font-black mb-6 tracking-widest text-center">SYSTEM OVERRIDE</h2>
+
+        <% if (error) { %>
+            <div class="bg-red-900 border border-red-500 text-red-200 px-4 py-3 rounded mb-4 text-center text-sm tracking-widest">
+                [ <%= error %> ]
+            </div>
+        <% } %>
+
+        <form action="/master-login" method="POST">
+            <div class="mb-6">
+                <label class="block text-green-700 text-xs font-bold mb-2 uppercase tracking-widest">Master Passphrase</label>
+                <input type="password" name="password" required class="w-full p-3 bg-black text-green-500 border border-green-800 focus:outline-none focus:border-green-400 focus:shadow-[0_0_10px_rgba(0,255,0,0.5)] transition-all">
+            </div>
+
+            <button type="submit" class="w-full bg-green-900 hover:bg-green-800 text-green-100 border border-green-500 font-bold py-3 px-4 transition-all tracking-widest">
+                INITIALIZE GOD MODE
+            </button>
+        </form>
+
+        <div class="mt-6 text-center text-xs text-green-900">
+            UNAUTHORIZED ACCESS WILL BE LOGGED.
+        </div>
+    </div>
+</body>
+</html>

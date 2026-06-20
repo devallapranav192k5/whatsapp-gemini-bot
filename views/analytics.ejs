@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - <%= org.businessName %></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style> body { background-color: #111827; color: white; } </style>
+</head>
+<body class="p-6">
+    <div class="max-w-5xl mx-auto mt-10">
+
+        <header class="mb-8 flex justify-between items-center border-b border-gray-700 pb-4">
+            <h1 class="text-3xl font-bold text-white">📊 Business <span class="text-indigo-500">Analytics</span></h1>
+            <a href="/dashboard" class="text-sm bg-gray-700 hover:bg-gray-600 text-white py-2 px-4 rounded transition-all border border-gray-600 shadow-md">
+                ← Back to Dashboard
+            </a>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-blue-500 shadow-xl">
+                <p class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Unique Customers</p>
+                <p class="text-4xl font-black text-white"><%= uniqueCustomers %></p>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-yellow-500 shadow-xl">
+                <p class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Repeat Customers</p>
+                <p class="text-4xl font-black text-white"><%= repeatCustomers %></p>
+                <p class="text-sm text-yellow-400 mt-2"><%= repeatRate %>% Retention Rate</p>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-green-500 shadow-xl">
+                <p class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Total Generated</p>
+                <p class="text-4xl font-black text-green-400">$<%= totalRevenue.toLocaleString() %></p>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-purple-500 shadow-xl">
+                <p class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Customer Lifetime Value</p>
+                <p class="text-4xl font-black text-purple-400">$<%= ltV %></p>
+                <p class="text-sm text-gray-400 mt-2">Avg Rev per User</p>
+            </div>
+        </div>
+
+        <div class="bg-gray-800 p-8 rounded-lg shadow-xl border border-gray-700">
+            <h2 class="text-xl font-bold mb-4 text-gray-300">Why Lifetime Value (LTV) Matters</h2>
+            <p class="text-gray-400">Our AI dispatch system doesn't just book one-off jobs; it builds relationships. By tracking returning phone numbers, we can prove that providing an instant, anxiety-free booking experience turns one-time emergencies into lifelong customers for <%= org.businessName %>.</p>
+        </div>
+
+    </div>
+</body>
+</html>
