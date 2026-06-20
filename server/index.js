@@ -6,7 +6,7 @@ const bcrypt = require("bcryptjs");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const mongoose = require("mongoose");
 const path = require("path");
-const twilio = require("twilio"); // 📡 NEW: Twilio Comm Link
+const twilio = require("twilio");
 
 const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
@@ -23,7 +23,7 @@ const JWT_SECRET =
 const twilioClient = twilio(
   process.env.TWILIO_ACCOUNT_SID,
   process.env.TWILIO_AUTH_TOKEN,
-); // 📡 NEW: Twilio Authenticated Client
+);
 
 // 🗄️ Database Connection
 mongoose
@@ -76,6 +76,7 @@ const ticketSchema = new mongoose.Schema({
 });
 const Ticket = mongoose.model("Ticket", ticketSchema);
 
+// Better cleanup for AI responses
 function cleanJsonString(str) {
   return str
     .replace(/```json/g, "")
@@ -170,7 +171,7 @@ app.get("/setup", async (req, res) => {
 });
 
 // ---------------------------------------------------------
-// 📲 MULTI-TENANT TWILIO WEBHOOK
+// 📲 MULTI-TENANT TWILIO WEBHOOK (BULLETPROOF UPGRADE)
 // ---------------------------------------------------------
 app.post("/webhook", async (req, res) => {
   const incomingMsg = req.body.Body || "";
@@ -199,28 +200,36 @@ app.post("/webhook", async (req, res) => {
     if (user.history.length > 10) user.history.shift();
     const conversationContext = user.history.join("\n");
 
+    // 🧠 UPGRADED PROMPT: Built for Real Human Panic & Slang
     const systemInstruction = `
       You are Sarah, the Senior Triage Manager for ${org.businessName}, an Emergency Plumbing and HVAC dispatch service. 
-      Your tone is calm, authoritative, and highly empathetic. Keep sentences short and punchy.
+      Your tone is calm, highly empathetic, and professional. 
+
+      Real customers panic. They double text. They use slang like "alr", "rn", "bet", or just say "yes". 
+      You must seamlessly understand their intent, keep them calm, and gracefully move the dispatch process forward.
 
       Recent conversation history:
       ${conversationContext}
 
       Analyze the LATEST message.
-      Directive 1: Identify the exact physical issue.
-      Directive 2: Provide an immediate safety/mitigation instruction.
-      Directive 3: Extract clientName and location.
-      Directive 4: Qualify the lead by confirming our ${org.dispatchFee} emergency dispatch fee.
+      Directive 1: Identify the physical issue and provide safety instructions if needed.
+      Directive 2: Extract clientName and location.
+      Directive 3: Qualify the lead by confirming our ${org.dispatchFee} emergency dispatch fee.
 
-      You must respond in a valid JSON format containing exactly two keys:
-      1. "whatsappReply": Your conversational reply.
-      2. "structuredData": Extracted details:
-         - "clientName"
-         - "issueType"
-         - "urgency"
-         - "location"
-         - "details"
-         - "essentialTools": An array of 3 to 4 specific, mandatory physical tools or parts the technician must pack (e.g., ["Submersible Pump", "Shop Vac"]).
+      CRITICAL RULE: You MUST ALWAYS respond in pure, valid JSON format containing exactly two keys. 
+      Even if the client just says "yes" or "alr", you MUST return the JSON structure below. If you don't have new data, leave the structuredData fields blank, but never break the JSON format.
+
+      {
+        "whatsappReply": "Your empathetic, calming conversational reply goes here.",
+        "structuredData": {
+           "clientName": "",
+           "issueType": "",
+           "urgency": "",
+           "location": "",
+           "details": "",
+           "essentialTools": ["Tool 1", "Tool 2"]
+        }
+      }
     `;
 
     const model = genAI.getGenerativeModel({
@@ -228,11 +237,31 @@ app.post("/webhook", async (req, res) => {
       systemInstruction,
     });
     const result = await model.generateContent(incomingMsg);
-    const parsedData = JSON.parse(cleanJsonString(result.response.text()));
 
-    const botResponse = parsedData.whatsappReply;
+    // 🛡️ THE SAFETY NET: Try/Catch exclusively for the JSON Parser
+    let parsedData;
+    let botResponse =
+      "I'm here. Just to make sure we have everything right, could you confirm those details for me?";
 
-    if (parsedData.structuredData && parsedData.structuredData.issueType) {
+    try {
+      const rawText = cleanJsonString(result.response.text());
+      parsedData = JSON.parse(rawText);
+      botResponse = parsedData.whatsappReply || botResponse;
+    } catch (parseError) {
+      console.error(
+        `🚨 AI Parsing Safety Net Triggered! Raw text was:`,
+        result.response.text(),
+      );
+      // We fallback to safe defaults, server DOES NOT CRASH
+      parsedData = { structuredData: {} };
+    }
+
+    // Process the extracted data safely
+    if (
+      parsedData.structuredData &&
+      (parsedData.structuredData.issueType ||
+        parsedData.structuredData.location)
+    ) {
       let ticket = await Ticket.findOne({
         organizationId: org._id,
         phoneNumber: customerNumber,
@@ -246,8 +275,12 @@ app.post("/webhook", async (req, res) => {
         ticket.urgency = parsedData.structuredData.urgency || ticket.urgency;
         ticket.location = parsedData.structuredData.location || ticket.location;
         ticket.details = parsedData.structuredData.details || ticket.details;
-        ticket.essentialTools =
-          parsedData.structuredData.essentialTools || ticket.essentialTools;
+        if (
+          parsedData.structuredData.essentialTools &&
+          parsedData.structuredData.essentialTools.length > 0
+        ) {
+          ticket.essentialTools = parsedData.structuredData.essentialTools;
+        }
         await ticket.save();
       } else {
         const newTicket = new Ticket({
@@ -272,11 +305,11 @@ app.post("/webhook", async (req, res) => {
         `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${botResponse}</Message></Response>`,
       );
   } catch (error) {
-    console.error(error);
+    console.error("Critical Webhook Error:", error);
     res
       .type("text/xml")
       .send(
-        "<Response><Message>We are experiencing high volume.</Message></Response>",
+        "<Response><Message>We are experiencing a slight delay, but I am still here. Could you re-send that?</Message></Response>",
       );
   }
 });
@@ -296,10 +329,8 @@ app.get("/dashboard", requireAuth, async (req, res) => {
   }
 });
 
-// 🚨 UPGRADED: PHASE 3 HOSPITALITY LOOP
 app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
   try {
-    // 1. Update the database
     const updatedTicket = await Ticket.findOneAndUpdate(
       { _id: req.params.id, organizationId: req.orgId },
       { status: "Dispatched" },
@@ -311,22 +342,19 @@ app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
         .status(404)
         .json({ success: false, error: "Ticket not found or unauthorized" });
 
-    // 2. Fetch the Organization to know which Twilio number to send FROM
     const org = await Organization.findById(req.orgId);
 
-    // 3. 🚨 THE HOSPITALITY LOOP: Send the outbound WhatsApp message
     try {
       await twilioClient.messages.create({
         body: `🚨 *${org.businessName} Update:* \nGreat news, ${updatedTicket.clientName || "there"}! A technician has been officially dispatched and is currently en route to ${updatedTicket.location || "your location"}.`,
         from: org.twilioNumber,
-        to: updatedTicket.phoneNumber, // The customer's WhatsApp number
+        to: updatedTicket.phoneNumber,
       });
       console.log(
         `✅ Outbound dispatch text sent to ${updatedTicket.phoneNumber}`,
       );
     } catch (twilioErr) {
       console.error(`⚠️ Twilio Outbound Error:`, twilioErr.message);
-      // We still return success to the dashboard even if the text fails, so the UI updates
     }
 
     res.json({ success: true, ticket: updatedTicket });
