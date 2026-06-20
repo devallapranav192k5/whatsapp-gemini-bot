@@ -24,7 +24,6 @@ const twilioClient = twilio(
   process.env.TWILIO_ACCOUNT_SID,
   process.env.TWILIO_AUTH_TOKEN,
 );
-// 🛡️ THE MASTER KEY: Set this in Render Environment Variables!
 const MASTER_PASSWORD = process.env.MASTER_PASSWORD || "empire-admin-2026";
 
 // 🗄️ Database Connection
@@ -79,6 +78,16 @@ const ticketSchema = new mongoose.Schema({
 });
 const Ticket = mongoose.model("Ticket", ticketSchema);
 
+// ⭐ NEW: Sales & Marketing Lead Capture Schema
+const leadSchema = new mongoose.Schema({
+  businessName: { type: String, required: true },
+  ownerName: { type: String, required: true },
+  email: { type: String, required: true },
+  phone: { type: String, required: true },
+  createdAt: { type: Date, default: Date.now },
+});
+const Lead = mongoose.model("Lead", leadSchema);
+
 function cleanJsonString(str) {
   return str
     .replace(/```json/g, "")
@@ -87,14 +96,11 @@ function cleanJsonString(str) {
 }
 
 // =========================================================
-// 🛡️ SECURITY MIDDLEWARE (THE IRON DOORS)
+// 🛡️ SECURITY MIDDLEWARE
 // =========================================================
-
-// Tenant Authentication
 const requireAuth = (req, res, next) => {
   const token = req.cookies.auth_token;
   if (!token) return res.redirect("/login");
-
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     req.orgId = decoded.orgId;
@@ -105,11 +111,9 @@ const requireAuth = (req, res, next) => {
   }
 };
 
-// Super Admin Authentication
 const requireMasterAuth = (req, res, next) => {
   const token = req.cookies.master_token;
   if (!token) return res.redirect("/master-login");
-
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     if (decoded.role !== "god_mode") throw new Error("Invalid clearance");
@@ -121,10 +125,29 @@ const requireMasterAuth = (req, res, next) => {
 };
 
 // =========================================================
-// 🔑 TENANT AUTHENTICATION ROUTES
+// 🚀 PUBLIC FRONT DOOR & LEAD CAPTURE
 // =========================================================
 
-app.get("/", (req, res) => res.redirect("/dashboard"));
+// Render the new Landing Page
+app.get("/", (req, res) => {
+  res.render("landing", { success: req.query.success });
+});
+
+// Capture Beta Signups
+app.post("/api/waitlist", async (req, res) => {
+  try {
+    const { businessName, ownerName, email, phone } = req.body;
+    const newLead = new Lead({ businessName, ownerName, email, phone });
+    await newLead.save();
+    res.redirect("/?success=true");
+  } catch (error) {
+    res.status(500).send("Error joining waitlist. Please try again.");
+  }
+});
+
+// =========================================================
+// 🔑 TENANT AUTHENTICATION ROUTES
+// =========================================================
 
 app.get("/login", (req, res) => res.render("login"));
 
@@ -133,14 +156,11 @@ app.post("/login", async (req, res) => {
   try {
     const org = await Organization.findOne({ ownerEmail: email });
     if (!org) return res.render("login", { error: "Invalid credentials." });
-
     const isMatch = await bcrypt.compare(password, org.password);
     if (!isMatch) return res.render("login", { error: "Invalid credentials." });
-
     const token = jwt.sign({ orgId: org._id }, JWT_SECRET, {
       expiresIn: "12h",
     });
-
     res.cookie("auth_token", token, { httpOnly: true, secure: true });
     res.redirect("/dashboard");
   } catch (error) {
@@ -160,7 +180,6 @@ app.get("/setup", async (req, res) => {
   try {
     const myTwilioNumber = "whatsapp:+14155238886";
     const defaultPassword = "password123";
-
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(defaultPassword, salt);
 
@@ -224,30 +243,20 @@ app.post("/webhook", async (req, res) => {
       ${conversationContext}
 
       🧠 MEMORY DIRECTIVE (CRITICAL): 
-      You will see past conversations. Use them ONLY to remember the user's name and address for hospitality. 
-      NEVER use past prices or fees. Treat any old price as expired data. The CURRENT, strictly enforced dispatch fee is exactly ${org.dispatchFee}. You must quote this current fee.
+      Use past conversations ONLY to remember the user's name and address. NEVER use past prices. Treat any old price as expired data. The CURRENT dispatch fee is exactly ${org.dispatchFee}. You must quote this current fee.
 
       🎯 INTENT CLASSIFICATION:
-      Analyze the LATEST message and classify its intent into one of three categories:
-      1. "emergency": The user has a physical issue needing a technician (e.g., burst pipe, AC broke).
-      2. "casual": The user is saying "thank you", "hello", "alright", or confirming something without needing a new dispatch.
-      3. "support": General questions not requiring a truck.
+      1. "emergency": Physical issue needing a tech.
+      2. "casual": Saying "thank you", "hello".
+      3. "support": General questions.
 
-      If "emergency", extract clientName, location, issueType, urgency, and essentialTools.
-      If "casual" or "support", leave structuredData fields blank.
-
-      CRITICAL RULE: You MUST ALWAYS respond in pure JSON.
-
+      If "emergency", extract data. If "casual"/"support", leave structuredData blank.
+      CRITICAL RULE: MUST ALWAYS RESPOND IN PURE JSON.
       {
         "intent": "emergency" | "casual" | "support",
-        "whatsappReply": "Your conversational reply goes here.",
+        "whatsappReply": "Your reply.",
         "structuredData": {
-           "clientName": "",
-           "issueType": "",
-           "urgency": "",
-           "location": "",
-           "details": "",
-           "essentialTools": ["Tool 1", "Tool 2"]
+           "clientName": "", "issueType": "", "urgency": "", "location": "", "details": "", "essentialTools": []
         }
       }
     `;
@@ -259,8 +268,7 @@ app.post("/webhook", async (req, res) => {
     const result = await model.generateContent(incomingMsg);
 
     let parsedData;
-    let botResponse =
-      "I'm here. Just to make sure we have everything right, could you confirm those details for me?";
+    let botResponse = "I'm here. Could you confirm those details for me?";
     let messageIntent = "emergency";
 
     try {
@@ -269,7 +277,6 @@ app.post("/webhook", async (req, res) => {
       botResponse = parsedData.whatsappReply || botResponse;
       messageIntent = parsedData.intent || "emergency";
     } catch (parseError) {
-      console.error(`🚨 AI Parsing Safety Net Triggered!`);
       parsedData = { structuredData: {} };
     }
 
@@ -322,7 +329,6 @@ app.post("/webhook", async (req, res) => {
         `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${botResponse}</Message></Response>`,
       );
   } catch (error) {
-    console.error("Critical Webhook Error:", error);
     res
       .type("text/xml")
       .send(
@@ -366,11 +372,7 @@ app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
       { status: "Dispatched" },
       { new: true },
     );
-
-    if (!updatedTicket)
-      return res
-        .status(404)
-        .json({ success: false, error: "Ticket not found or unauthorized" });
+    if (!updatedTicket) return res.status(404).json({ success: false });
     const org = await Organization.findById(req.orgId);
 
     try {
@@ -379,13 +381,13 @@ app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
         from: org.twilioNumber,
         to: updatedTicket.phoneNumber,
       });
-    } catch (twilioErr) {
-      console.error(`⚠️ Twilio Outbound Error:`, twilioErr.message);
+    } catch (err) {
+      console.error(err.message);
     }
 
     res.json({ success: true, ticket: updatedTicket });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false });
   }
 });
 
@@ -396,11 +398,7 @@ app.post("/api/resolve/:id", requireAuth, async (req, res) => {
       { status: "Resolved" },
       { new: true },
     );
-    if (!updatedTicket)
-      return res
-        .status(404)
-        .json({ success: false, error: "Ticket not found or unauthorized" });
-
+    if (!updatedTicket) return res.status(404).json({ success: false });
     const org = await Organization.findById(req.orgId);
 
     setTimeout(async () => {
@@ -410,8 +408,8 @@ app.post("/api/resolve/:id", requireAuth, async (req, res) => {
           from: org.twilioNumber,
           to: updatedTicket.phoneNumber,
         });
-      } catch (twilioErr) {
-        console.error(`⚠️ Twilio Review Loop Error:`, twilioErr.message);
+      } catch (err) {
+        console.error(err.message);
       }
     }, 30000);
 
@@ -420,10 +418,6 @@ app.post("/api/resolve/:id", requireAuth, async (req, res) => {
     res.status(500).json({ success: false });
   }
 });
-
-// ---------------------------------------------------------
-// ⚙️ SETTINGS & ANALYTICS PORTAL ROUTES
-// ---------------------------------------------------------
 
 app.get("/settings", requireAuth, async (req, res) => {
   try {
@@ -463,10 +457,7 @@ app.get("/analytics", requireAuth, async (req, res) => {
     tickets.forEach((t) => {
       totalRevenue += feeNumber;
       if (!customerMap[t.phoneNumber]) {
-        customerMap[t.phoneNumber] = {
-          count: 0,
-          name: t.clientName || "Unknown",
-        };
+        customerMap[t.phoneNumber] = { count: 0 };
       }
       customerMap[t.phoneNumber].count += 1;
     });
@@ -483,7 +474,7 @@ app.get("/analytics", requireAuth, async (req, res) => {
         : 0;
 
     res.render("analytics", {
-      org: org,
+      org,
       uniqueCustomers,
       repeatCustomers,
       ltV: ltv,
@@ -498,16 +489,12 @@ app.get("/analytics", requireAuth, async (req, res) => {
 // ---------------------------------------------------------
 // 👑 GOD-MODE: SECURE SUPER ADMIN ROUTES
 // ---------------------------------------------------------
-
-app.get("/master-login", (req, res) => {
-  res.render("master-login", { error: null });
-});
+app.get("/master-login", (req, res) =>
+  res.render("master-login", { error: null }),
+);
 
 app.post("/master-login", (req, res) => {
-  const { password } = req.body;
-
-  if (password === MASTER_PASSWORD) {
-    // Issue a distinct, highly privileged token
+  if (req.body.password === MASTER_PASSWORD) {
     const token = jwt.sign({ role: "god_mode" }, JWT_SECRET, {
       expiresIn: "1h",
     });
@@ -523,6 +510,7 @@ app.get("/master-logout", (req, res) => {
   res.redirect("/master-login");
 });
 
+// ⭐ UPGRADED: God Mode now fetches Tenants AND Waitlist Leads
 app.get("/pranav-admin", requireMasterAuth, async (req, res) => {
   try {
     const orgs = await Organization.find();
@@ -541,7 +529,10 @@ app.get("/pranav-admin", requireMasterAuth, async (req, res) => {
         };
       }),
     );
-    res.render("admin", { orgs: orgData });
+
+    const leads = await Lead.find().sort({ createdAt: -1 });
+
+    res.render("admin", { orgs: orgData, leads: leads });
   } catch (error) {
     res.status(500).send("Admin access error");
   }
