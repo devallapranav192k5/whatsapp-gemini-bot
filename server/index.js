@@ -6,19 +6,26 @@ const bcrypt = require("bcryptjs");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const mongoose = require("mongoose");
 const path = require("path");
+const twilio = require("twilio"); // 📡 NEW: Twilio Comm Link
 
 const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
-app.use(cookieParser()); // 🔒 Enables cookie reading
+app.use(cookieParser());
 
 app.set("views", path.join(__dirname, "../views"));
 app.set("view engine", "ejs");
 
+// 🔑 API Keys & Secrets
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const JWT_SECRET =
   process.env.JWT_SECRET || "super-secret-saas-key-change-in-production";
+const twilioClient = twilio(
+  process.env.TWILIO_ACCOUNT_SID,
+  process.env.TWILIO_AUTH_TOKEN,
+); // 📡 NEW: Twilio Authenticated Client
 
+// 🗄️ Database Connection
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => console.log("🟢 MongoDB Atlas Connected Successfully!"))
@@ -33,7 +40,7 @@ const organizationSchema = new mongoose.Schema({
   twilioNumber: { type: String, required: true, unique: true },
   dispatchFee: { type: String, default: "$149" },
   ownerEmail: { type: String, required: true },
-  password: { type: String, required: true }, // 🔒 NEW: Hashed Password field
+  password: { type: String, required: true },
   createdAt: { type: Date, default: Date.now },
 });
 const Organization = mongoose.model("Organization", organizationSchema);
@@ -79,14 +86,13 @@ function cleanJsonString(str) {
 // =========================================================
 // 🛡️ SECURITY MIDDLEWARE (THE IRON DOOR)
 // =========================================================
-// This function sits in front of protected routes. If you don't have the token, you can't pass.
 const requireAuth = (req, res, next) => {
   const token = req.cookies.auth_token;
   if (!token) return res.redirect("/login");
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.orgId = decoded.orgId; // Attach the secure Tenant ID to the request object
+    req.orgId = decoded.orgId;
     next();
   } catch (err) {
     res.clearCookie("auth_token");
@@ -108,16 +114,13 @@ app.post("/login", async (req, res) => {
     const org = await Organization.findOne({ ownerEmail: email });
     if (!org) return res.render("login", { error: "Invalid credentials." });
 
-    // 🔒 Cryptographically verify the password
     const isMatch = await bcrypt.compare(password, org.password);
     if (!isMatch) return res.render("login", { error: "Invalid credentials." });
 
-    // 🔒 Generate Secure JWT Token locked to this business
     const token = jwt.sign({ orgId: org._id }, JWT_SECRET, {
       expiresIn: "12h",
     });
 
-    // Plant the secure cookie in the user's browser
     res.cookie("auth_token", token, { httpOnly: true, secure: true });
     res.redirect("/dashboard");
   } catch (error) {
@@ -131,12 +134,12 @@ app.get("/logout", (req, res) => {
 });
 
 // ---------------------------------------------------------
-// 🛠️ SETUP ROUTE (Run this ONCE to hash your password)
+// 🛠️ SETUP ROUTE
 // ---------------------------------------------------------
 app.get("/setup", async (req, res) => {
   try {
     const myTwilioNumber = "whatsapp:+14155238886";
-    const defaultPassword = "password123"; // 🔒 We will hash this before saving
+    const defaultPassword = "password123";
 
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(defaultPassword, salt);
@@ -279,12 +282,11 @@ app.post("/webhook", async (req, res) => {
 });
 
 // ---------------------------------------------------------
-// 🖥️ SECURE COMMAND CENTER ROUTES (Locked by requireAuth)
+// 🖥️ SECURE COMMAND CENTER ROUTES
 // ---------------------------------------------------------
 
 app.get("/dashboard", requireAuth, async (req, res) => {
   try {
-    // 🔒 Only fetch tickets belonging to the logged-in organization!
     const tickets = await Ticket.find({ organizationId: req.orgId }).sort({
       createdAt: -1,
     });
@@ -294,17 +296,39 @@ app.get("/dashboard", requireAuth, async (req, res) => {
   }
 });
 
+// 🚨 UPGRADED: PHASE 3 HOSPITALITY LOOP
 app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
   try {
+    // 1. Update the database
     const updatedTicket = await Ticket.findOneAndUpdate(
-      { _id: req.params.id, organizationId: req.orgId }, // 🔒 Ensure they own this ticket
+      { _id: req.params.id, organizationId: req.orgId },
       { status: "Dispatched" },
       { new: true },
     );
+
     if (!updatedTicket)
       return res
         .status(404)
         .json({ success: false, error: "Ticket not found or unauthorized" });
+
+    // 2. Fetch the Organization to know which Twilio number to send FROM
+    const org = await Organization.findById(req.orgId);
+
+    // 3. 🚨 THE HOSPITALITY LOOP: Send the outbound WhatsApp message
+    try {
+      await twilioClient.messages.create({
+        body: `🚨 *${org.businessName} Update:* \nGreat news, ${updatedTicket.clientName || "there"}! A technician has been officially dispatched and is currently en route to ${updatedTicket.location || "your location"}.`,
+        from: org.twilioNumber,
+        to: updatedTicket.phoneNumber, // The customer's WhatsApp number
+      });
+      console.log(
+        `✅ Outbound dispatch text sent to ${updatedTicket.phoneNumber}`,
+      );
+    } catch (twilioErr) {
+      console.error(`⚠️ Twilio Outbound Error:`, twilioErr.message);
+      // We still return success to the dashboard even if the text fails, so the UI updates
+    }
+
     res.json({ success: true, ticket: updatedTicket });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -314,7 +338,7 @@ app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
 app.post("/api/resolve/:id", requireAuth, async (req, res) => {
   try {
     const updatedTicket = await Ticket.findOneAndUpdate(
-      { _id: req.params.id, organizationId: req.orgId }, // 🔒 Ensure they own this ticket
+      { _id: req.params.id, organizationId: req.orgId },
       { status: "Resolved" },
     );
     if (!updatedTicket)
