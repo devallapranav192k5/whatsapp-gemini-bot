@@ -39,6 +39,7 @@ const organizationSchema = new mongoose.Schema({
   businessName: { type: String, required: true },
   twilioNumber: { type: String, required: true, unique: true },
   dispatchFee: { type: String, default: "$149" },
+  reviewLink: { type: String, default: "https://g.page/review" }, // ⭐ NEW: SEO Review Link
   ownerEmail: { type: String, required: true },
   password: { type: String, required: true },
   createdAt: { type: Date, default: Date.now },
@@ -150,6 +151,7 @@ app.get("/setup", async (req, res) => {
         businessName: "Pranav's Premium Plumbing",
         twilioNumber: myTwilioNumber,
         dispatchFee: "$149",
+        reviewLink: "https://g.page/review",
         ownerEmail: "admin@pranavplumbing.com",
         password: hashedPassword,
       });
@@ -241,10 +243,7 @@ app.post("/webhook", async (req, res) => {
       parsedData = JSON.parse(rawText);
       botResponse = parsedData.whatsappReply || botResponse;
     } catch (parseError) {
-      console.error(
-        `🚨 AI Parsing Safety Net Triggered! Raw text was:`,
-        result.response.text(),
-      );
+      console.error(`🚨 AI Parsing Safety Net Triggered!`);
       parsedData = { structuredData: {} };
     }
 
@@ -309,7 +308,6 @@ app.post("/webhook", async (req, res) => {
 // 🖥️ SECURE COMMAND CENTER ROUTES
 // ---------------------------------------------------------
 
-// 💰 UPGRADED: PHASE 4 REVENUE TRACKER MATH
 app.get("/dashboard", requireAuth, async (req, res) => {
   try {
     const org = await Organization.findById(req.orgId);
@@ -317,13 +315,10 @@ app.get("/dashboard", requireAuth, async (req, res) => {
       createdAt: -1,
     });
 
-    // Revenue Calculation Logic
     const resolvedTickets = tickets.filter((t) => t.status === "Resolved");
     const dispatchFeeString = org.dispatchFee || "$149";
-    // Strips out the "$" so we can do actual math (e.g. "$149" becomes 149)
     const feeNumber =
       parseInt(dispatchFeeString.replace(/[^0-9]/g, ""), 10) || 0;
-
     const totalRevenue = resolvedTickets.length * feeNumber;
 
     res.render("dashboard", {
@@ -368,19 +363,68 @@ app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
   }
 });
 
+// ⭐ UPGRADED: THE AUTOMATED REVIEW LOOP
 app.post("/api/resolve/:id", requireAuth, async (req, res) => {
   try {
     const updatedTicket = await Ticket.findOneAndUpdate(
       { _id: req.params.id, organizationId: req.orgId },
       { status: "Resolved" },
+      { new: true },
     );
     if (!updatedTicket)
       return res
         .status(404)
         .json({ success: false, error: "Ticket not found or unauthorized" });
+
+    const org = await Organization.findById(req.orgId);
+
+    // We set a 30-second delay so you can test it immediately tonight.
+    // In production, we will change this to 7200000 (2 hours).
+    setTimeout(async () => {
+      try {
+        await twilioClient.messages.create({
+          body: `Hi ${updatedTicket.clientName || "there"}, thank you for choosing ${org.businessName}! We hope the issue is fully resolved. If our technician provided 5-star service, we'd love a quick review here: ${org.reviewLink || "https://google.com"}`,
+          from: org.twilioNumber,
+          to: updatedTicket.phoneNumber,
+        });
+        console.log(
+          `⭐ Automated Review Request sent to ${updatedTicket.phoneNumber}`,
+        );
+      } catch (twilioErr) {
+        console.error(`⚠️ Twilio Review Loop Error:`, twilioErr.message);
+      }
+    }, 30000); // 30,000 milliseconds = 30 seconds
+
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false });
+  }
+});
+
+// ---------------------------------------------------------
+// ⚙️ SETTINGS PORTAL ROUTES
+// ---------------------------------------------------------
+
+app.get("/settings", requireAuth, async (req, res) => {
+  try {
+    const org = await Organization.findById(req.orgId);
+    res.render("settings", { org: org });
+  } catch (error) {
+    res.status(500).send("Error loading settings");
+  }
+});
+
+app.post("/settings", requireAuth, async (req, res) => {
+  try {
+    const { businessName, dispatchFee, reviewLink } = req.body;
+    await Organization.findByIdAndUpdate(req.orgId, {
+      businessName,
+      dispatchFee,
+      reviewLink,
+    });
+    res.redirect("/dashboard");
+  } catch (error) {
+    res.status(500).send("Error saving settings");
   }
 });
 
