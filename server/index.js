@@ -1,5 +1,8 @@
 const express = require("express");
 const bodyParser = require("body-parser");
+const cookieParser = require("cookie-parser");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const mongoose = require("mongoose");
 const path = require("path");
@@ -7,14 +10,15 @@ const path = require("path");
 const app = express();
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
+app.use(cookieParser()); // 🔒 Enables cookie reading
 
-// 🖥️ COMMAND CENTER DASHBOARD SETUP
 app.set("views", path.join(__dirname, "../views"));
 app.set("view engine", "ejs");
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const JWT_SECRET =
+  process.env.JWT_SECRET || "super-secret-saas-key-change-in-production";
 
-// 🗄️ MONGODB SETUP
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => console.log("🟢 MongoDB Atlas Connected Successfully!"))
@@ -29,6 +33,7 @@ const organizationSchema = new mongoose.Schema({
   twilioNumber: { type: String, required: true, unique: true },
   dispatchFee: { type: String, default: "$149" },
   ownerEmail: { type: String, required: true },
+  password: { type: String, required: true }, // 🔒 NEW: Hashed Password field
   createdAt: { type: Date, default: Date.now },
 });
 const Organization = mongoose.model("Organization", organizationSchema);
@@ -58,7 +63,7 @@ const ticketSchema = new mongoose.Schema({
   urgency: String,
   location: String,
   details: String,
-  essentialTools: [String], // 🧰 NEW: Predictive Loadout Array
+  essentialTools: [String],
   status: { type: String, default: "Open" },
   createdAt: { type: Date, default: Date.now },
 });
@@ -71,12 +76,71 @@ function cleanJsonString(str) {
     .trim();
 }
 
+// =========================================================
+// 🛡️ SECURITY MIDDLEWARE (THE IRON DOOR)
+// =========================================================
+// This function sits in front of protected routes. If you don't have the token, you can't pass.
+const requireAuth = (req, res, next) => {
+  const token = req.cookies.auth_token;
+  if (!token) return res.redirect("/login");
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.orgId = decoded.orgId; // Attach the secure Tenant ID to the request object
+    next();
+  } catch (err) {
+    res.clearCookie("auth_token");
+    return res.redirect("/login");
+  }
+};
+
+// =========================================================
+// 🔑 AUTHENTICATION ROUTES
+// =========================================================
+
+app.get("/", (req, res) => res.redirect("/dashboard"));
+
+app.get("/login", (req, res) => res.render("login"));
+
+app.post("/login", async (req, res) => {
+  const { email, password } = req.body;
+  try {
+    const org = await Organization.findOne({ ownerEmail: email });
+    if (!org) return res.render("login", { error: "Invalid credentials." });
+
+    // 🔒 Cryptographically verify the password
+    const isMatch = await bcrypt.compare(password, org.password);
+    if (!isMatch) return res.render("login", { error: "Invalid credentials." });
+
+    // 🔒 Generate Secure JWT Token locked to this business
+    const token = jwt.sign({ orgId: org._id }, JWT_SECRET, {
+      expiresIn: "12h",
+    });
+
+    // Plant the secure cookie in the user's browser
+    res.cookie("auth_token", token, { httpOnly: true, secure: true });
+    res.redirect("/dashboard");
+  } catch (error) {
+    res.render("login", { error: "Server error during login." });
+  }
+});
+
+app.get("/logout", (req, res) => {
+  res.clearCookie("auth_token");
+  res.redirect("/login");
+});
+
 // ---------------------------------------------------------
-// 🛠️ TEMPORARY SETUP ROUTE
+// 🛠️ SETUP ROUTE (Run this ONCE to hash your password)
 // ---------------------------------------------------------
 app.get("/setup", async (req, res) => {
   try {
     const myTwilioNumber = "whatsapp:+14155238886";
+    const defaultPassword = "password123"; // 🔒 We will hash this before saving
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(defaultPassword, salt);
+
     let org = await Organization.findOne({ twilioNumber: myTwilioNumber });
     if (!org) {
       org = new Organization({
@@ -84,13 +148,19 @@ app.get("/setup", async (req, res) => {
         twilioNumber: myTwilioNumber,
         dispatchFee: "$149",
         ownerEmail: "admin@pranavplumbing.com",
+        password: hashedPassword,
       });
       await org.save();
       return res.send(
-        `✅ Success! Setup complete. Organization "${org.businessName}" created.`,
+        `✅ Success! Org created. Log in at /login with email: admin@pranavplumbing.com and password: password123`,
+      );
+    } else {
+      org.password = hashedPassword;
+      await org.save();
+      return res.send(
+        `✅ Success! Existing Org updated with secure password. Log in at /login with email: admin@pranavplumbing.com and password: password123`,
       );
     }
-    res.send(`Already setup! Organization "${org.businessName}" is active.`);
   } catch (error) {
     res.status(500).send("Setup error: " + error.message);
   }
@@ -103,10 +173,6 @@ app.post("/webhook", async (req, res) => {
   const incomingMsg = req.body.Body || "";
   const customerNumber = req.body.From || "";
   const twilioNumber = req.body.To || "";
-
-  console.log(
-    `\n📥 Message from ${customerNumber} to ${twilioNumber}: "${incomingMsg}"`,
-  );
 
   try {
     const org = await Organization.findOne({ twilioNumber: twilioNumber });
@@ -130,7 +196,6 @@ app.post("/webhook", async (req, res) => {
     if (user.history.length > 10) user.history.shift();
     const conversationContext = user.history.join("\n");
 
-    // 🧠 UPGRADED PROMPT: Now predicting essential tools
     const systemInstruction = `
       You are Sarah, the Senior Triage Manager for ${org.businessName}, an Emergency Plumbing and HVAC dispatch service. 
       Your tone is calm, authoritative, and highly empathetic. Keep sentences short and punchy.
@@ -145,14 +210,14 @@ app.post("/webhook", async (req, res) => {
       Directive 4: Qualify the lead by confirming our ${org.dispatchFee} emergency dispatch fee.
 
       You must respond in a valid JSON format containing exactly two keys:
-      1. "whatsappReply": Your conversational reply to the client.
+      1. "whatsappReply": Your conversational reply.
       2. "structuredData": Extracted details:
          - "clientName"
          - "issueType"
          - "urgency"
          - "location"
          - "details"
-         - "essentialTools": An array of 3 to 4 specific, mandatory physical tools or parts the technician must pack in the truck to solve this exact issue (e.g., ["Submersible Pump", "Shop Vac", "PEX Crimp Tool"]). Keep tool names short.
+         - "essentialTools": An array of 3 to 4 specific, mandatory physical tools or parts the technician must pack (e.g., ["Submersible Pump", "Shop Vac"]).
     `;
 
     const model = genAI.getGenerativeModel({
@@ -193,58 +258,69 @@ app.post("/webhook", async (req, res) => {
           essentialTools: parsedData.structuredData.essentialTools || [],
         });
         await newTicket.save();
-        console.log(
-          `🎫 New Ticket saved with Tool Loadout for Tenant: ${org.businessName}`,
-        );
       }
     }
 
     user.history.push(`Dispatcher: ${botResponse}`);
     await user.save();
-
     res
       .type("text/xml")
       .send(
         `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${botResponse}</Message></Response>`,
       );
   } catch (error) {
-    console.error(`⚠️ AI Processing Error:`, error.message);
+    console.error(error);
     res
       .type("text/xml")
       .send(
-        "<Response><Message>We are experiencing high volume, but your message is logged.</Message></Response>",
+        "<Response><Message>We are experiencing high volume.</Message></Response>",
       );
   }
 });
 
 // ---------------------------------------------------------
-// 🖥️ COMMAND CENTER ROUTES
+// 🖥️ SECURE COMMAND CENTER ROUTES (Locked by requireAuth)
 // ---------------------------------------------------------
-app.get("/dashboard", async (req, res) => {
+
+app.get("/dashboard", requireAuth, async (req, res) => {
   try {
-    const tickets = await Ticket.find().sort({ createdAt: -1 });
+    // 🔒 Only fetch tickets belonging to the logged-in organization!
+    const tickets = await Ticket.find({ organizationId: req.orgId }).sort({
+      createdAt: -1,
+    });
     res.render("dashboard", { tickets: tickets });
   } catch (error) {
     res.status(500).send("Error loading dashboard");
   }
 });
 
-app.post("/api/dispatch/:id", async (req, res) => {
+app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
   try {
-    const updatedTicket = await Ticket.findByIdAndUpdate(
-      req.params.id,
+    const updatedTicket = await Ticket.findOneAndUpdate(
+      { _id: req.params.id, organizationId: req.orgId }, // 🔒 Ensure they own this ticket
       { status: "Dispatched" },
       { new: true },
     );
+    if (!updatedTicket)
+      return res
+        .status(404)
+        .json({ success: false, error: "Ticket not found or unauthorized" });
     res.json({ success: true, ticket: updatedTicket });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-app.post("/api/resolve/:id", async (req, res) => {
+app.post("/api/resolve/:id", requireAuth, async (req, res) => {
   try {
-    await Ticket.findByIdAndUpdate(req.params.id, { status: "Resolved" });
+    const updatedTicket = await Ticket.findOneAndUpdate(
+      { _id: req.params.id, organizationId: req.orgId }, // 🔒 Ensure they own this ticket
+      { status: "Resolved" },
+    );
+    if (!updatedTicket)
+      return res
+        .status(404)
+        .json({ success: false, error: "Ticket not found or unauthorized" });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false });
@@ -252,6 +328,6 @@ app.post("/api/resolve/:id", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`🚀 Multi-Tenant Engine live on port ${PORT}`);
-});
+app.listen(PORT, () =>
+  console.log(`🚀 Secure SaaS Engine live on port ${PORT}`),
+);

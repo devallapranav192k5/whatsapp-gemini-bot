@@ -7,11 +7,14 @@
   },
   "dependencies": {
     "@google/generative-ai": "latest",
+    "bcryptjs": "^3.0.3",
     "body-parser": "latest",
+    "cookie-parser": "^1.4.7",
     "dotenv": "latest",
-    "express": "latest",
-    "mongoose": "latest",
     "ejs": "latest",
+    "express": "latest",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "latest",
     "twilio": "latest"
   }
 }
