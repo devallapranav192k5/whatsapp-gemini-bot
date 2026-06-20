@@ -76,7 +76,6 @@ const ticketSchema = new mongoose.Schema({
 });
 const Ticket = mongoose.model("Ticket", ticketSchema);
 
-// Better cleanup for AI responses
 function cleanJsonString(str) {
   return str
     .replace(/```json/g, "")
@@ -155,15 +154,11 @@ app.get("/setup", async (req, res) => {
         password: hashedPassword,
       });
       await org.save();
-      return res.send(
-        `✅ Success! Org created. Log in at /login with email: admin@pranavplumbing.com and password: password123`,
-      );
+      return res.send(`✅ Success! Org created. Log in at /login`);
     } else {
       org.password = hashedPassword;
       await org.save();
-      return res.send(
-        `✅ Success! Existing Org updated with secure password. Log in at /login with email: admin@pranavplumbing.com and password: password123`,
-      );
+      return res.send(`✅ Success! Existing Org updated. Log in at /login`);
     }
   } catch (error) {
     res.status(500).send("Setup error: " + error.message);
@@ -171,7 +166,7 @@ app.get("/setup", async (req, res) => {
 });
 
 // ---------------------------------------------------------
-// 📲 MULTI-TENANT TWILIO WEBHOOK (BULLETPROOF UPGRADE)
+// 📲 MULTI-TENANT TWILIO WEBHOOK (BULLETPROOF)
 // ---------------------------------------------------------
 app.post("/webhook", async (req, res) => {
   const incomingMsg = req.body.Body || "";
@@ -200,7 +195,6 @@ app.post("/webhook", async (req, res) => {
     if (user.history.length > 10) user.history.shift();
     const conversationContext = user.history.join("\n");
 
-    // 🧠 UPGRADED PROMPT: Built for Real Human Panic & Slang
     const systemInstruction = `
       You are Sarah, the Senior Triage Manager for ${org.businessName}, an Emergency Plumbing and HVAC dispatch service. 
       Your tone is calm, highly empathetic, and professional. 
@@ -238,7 +232,6 @@ app.post("/webhook", async (req, res) => {
     });
     const result = await model.generateContent(incomingMsg);
 
-    // 🛡️ THE SAFETY NET: Try/Catch exclusively for the JSON Parser
     let parsedData;
     let botResponse =
       "I'm here. Just to make sure we have everything right, could you confirm those details for me?";
@@ -252,11 +245,9 @@ app.post("/webhook", async (req, res) => {
         `🚨 AI Parsing Safety Net Triggered! Raw text was:`,
         result.response.text(),
       );
-      // We fallback to safe defaults, server DOES NOT CRASH
       parsedData = { structuredData: {} };
     }
 
-    // Process the extracted data safely
     if (
       parsedData.structuredData &&
       (parsedData.structuredData.issueType ||
@@ -318,12 +309,29 @@ app.post("/webhook", async (req, res) => {
 // 🖥️ SECURE COMMAND CENTER ROUTES
 // ---------------------------------------------------------
 
+// 💰 UPGRADED: PHASE 4 REVENUE TRACKER MATH
 app.get("/dashboard", requireAuth, async (req, res) => {
   try {
+    const org = await Organization.findById(req.orgId);
     const tickets = await Ticket.find({ organizationId: req.orgId }).sort({
       createdAt: -1,
     });
-    res.render("dashboard", { tickets: tickets });
+
+    // Revenue Calculation Logic
+    const resolvedTickets = tickets.filter((t) => t.status === "Resolved");
+    const dispatchFeeString = org.dispatchFee || "$149";
+    // Strips out the "$" so we can do actual math (e.g. "$149" becomes 149)
+    const feeNumber =
+      parseInt(dispatchFeeString.replace(/[^0-9]/g, ""), 10) || 0;
+
+    const totalRevenue = resolvedTickets.length * feeNumber;
+
+    res.render("dashboard", {
+      tickets: tickets,
+      businessName: org.businessName,
+      totalRevenue: totalRevenue,
+      dispatchFee: dispatchFeeString,
+    });
   } catch (error) {
     res.status(500).send("Error loading dashboard");
   }
@@ -350,9 +358,6 @@ app.post("/api/dispatch/:id", requireAuth, async (req, res) => {
         from: org.twilioNumber,
         to: updatedTicket.phoneNumber,
       });
-      console.log(
-        `✅ Outbound dispatch text sent to ${updatedTicket.phoneNumber}`,
-      );
     } catch (twilioErr) {
       console.error(`⚠️ Twilio Outbound Error:`, twilioErr.message);
     }
