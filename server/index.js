@@ -20,7 +20,9 @@ const app = express();
 app.set('trust proxy', 1);
 
 // 🛡️ ZERO-TRUST SECURITY MIDDLEWARE
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: false // Temporarily bypass CSP so Tailwind CDN can paint the UI
+}));
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 app.use(cookieParser());
