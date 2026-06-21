@@ -16,8 +16,11 @@ const Redis = require("ioredis");
 
 const app = express();
 
+// 🛡️ TRUST THE RENDER PROXY (Fixes the X-Forwarded-For Error)
+app.set('trust proxy', 1);
+
 // 🛡️ ZERO-TRUST SECURITY MIDDLEWARE
-app.use(helmet()); // Sanitizes HTTP headers and prevents XSS
+app.use(helmet());
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 app.use(cookieParser());
