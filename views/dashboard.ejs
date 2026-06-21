@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Command Center | DispatchAI</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@800&display=swap" rel="stylesheet">
     <style>
         body { background-color: #020617; font-family: 'Inter', sans-serif; color: white; }
         .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.05); }
         .ticket-card:hover { border-color: #3b82f6; transform: scale(1.01); transition: all 0.2s ease; }
-        .revenue-glow { text-shadow: 0 0 15px rgba(34, 197, 94, 0.4); }
+        /* FIXED: Revenue glow is now perfectly matched to emerald */
+        .revenue-glow { text-shadow: 0 0 20px rgba(52, 211, 153, 0.4); }
         .pulse { animation: pulse-animation 2s infinite; }
         @keyframes pulse-animation { 
             0% { box-shadow: 0 0 0 0px rgba(59, 130, 246, 0.4); }
@@ -38,10 +39,10 @@
         </header>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-            <div class="md:col-span-2 glass p-8 rounded-2xl border-l-4 border-green-500 shadow-2xl flex flex-col justify-between">
+            <div class="md:col-span-2 glass p-8 rounded-2xl border-l-4 border-emerald-500 shadow-2xl flex flex-col justify-between">
                 <div>
                     <h2 class="text-slate-400 text-xs font-bold uppercase tracking-widest mb-2">Total Managed Revenue</h2>
-                    <div class="text-6xl font-black text-white revenue-glow">$<%= totalRevenue.toLocaleString() %></div>
+                    <div class="text-6xl font-black text-emerald-400 font-['JetBrains_Mono'] tracking-tighter revenue-glow">$<%= totalRevenue.toLocaleString() %></div>
                 </div>
                 <div class="flex gap-10 mt-8">
                     <div>
@@ -119,7 +120,7 @@
                                 <p class="text-xs font-bold"><%= ticket.clientName %></p>
                                 <p class="text-[10px] text-slate-600"><%= ticket.issueType %></p>
                             </div>
-                            <span class="text-green-500 font-bold text-xs">+$<%= dispatchFee %></span>
+                            <span class="text-emerald-500 font-bold text-xs font-mono">+$<%= dispatchFee %></span>
                         </div>
                     <% }); %>
                 </div>
