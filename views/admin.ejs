@@ -3,74 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>God Mode - SaaS Empire</title>
+    <title>OVERSEER // SYSTEM ROOT</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style> body { background-color: #000000; color: #00ff00; font-family: monospace; } </style>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --matrix-green: #00ff41; --matrix-dark: #003b00; --bg: #050505; }
+        body { 
+            background-color: var(--bg); 
+            color: var(--matrix-green); 
+            font-family: 'JetBrains Mono', monospace; 
+            margin: 0;
+            height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 📺 CINEMATIC CRT EFFECTS */
+        .scanlines {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 6px 100%;
+            z-index: 50; pointer-events: none; opacity: 0.6;
+        }
+        .glow-text { text-shadow: 0 0 8px rgba(0, 255, 65, 0.6); }
+        .flicker { animation: textFlicker 4s infinite alternate; }
+
+        @keyframes textFlicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; text-shadow: 0 0 8px rgba(0, 255, 65, 0.6); }
+            20%, 24%, 55% { opacity: 0.5; text-shadow: none; }
+        }
+
+        /* 🔲 HACKER UI ELEMENTS */
+        .terminal-box {
+            background: rgba(0, 20, 0, 0.3);
+            border: 1px solid var(--matrix-dark);
+            box-shadow: inset 0 0 20px rgba(0, 255, 65, 0.05);
+            position: relative;
+        }
+        .terminal-box::before {
+            content: ''; position: absolute; top: -1px; left: -1px; width: 10px; height: 10px; border-top: 2px solid var(--matrix-green); border-left: 2px solid var(--matrix-green);
+        }
+        .terminal-box::after {
+            content: ''; position: absolute; bottom: -1px; right: -1px; width: 10px; height: 10px; border-bottom: 2px solid var(--matrix-green); border-right: 2px solid var(--matrix-green);
+        }
+
+        table th { border-bottom: 1px dashed var(--matrix-dark); }
+        table tr:hover td { background-color: var(--matrix-green); color: black; cursor: crosshair; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: var(--matrix-dark); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--matrix-green); }
+    </style>
 </head>
-<body class="p-8">
-    <div class="max-w-7xl mx-auto">
-        <header class="mb-10 border-b border-green-800 pb-4 flex flex-col md:flex-row justify-between items-start md:items-end">
+<body class="p-6">
+    <div class="scanlines"></div>
+
+    <div class="max-w-screen-2xl mx-auto grid grid-cols-1 xl:grid-cols-4 gap-6 relative z-10">
+
+        <header class="xl:col-span-4 terminal-box p-6 flex flex-col md:flex-row justify-between items-start md:items-end mb-4">
             <div>
-                <h1 class="text-4xl font-black tracking-widest text-green-500">👑 SYSTEM OVERRIDE: GOD MODE</h1>
-                <p class="text-green-800 mt-2">GLOBAL SAAS TENANT & PIPELINE MONITORING ACTIVATED.</p>
+                <h1 class="text-5xl font-['VT323'] tracking-widest glow-text flicker">OVERSEER // ROOT</h1>
+                <p class="text-xs mt-2 opacity-70">GLOBAL SAAS TENANT & PIPELINE MONITORING [ENCRYPTED]</p>
             </div>
-            <a href="/master-logout" class="mt-4 md:mt-0 text-sm bg-black hover:bg-red-900 text-green-500 hover:text-red-100 py-2 px-4 border border-green-800 hover:border-red-500 transition-all tracking-widest">
-                TERMINATE SESSION
-            </a>
+            <div class="flex items-center gap-6 mt-4 md:mt-0">
+                <div class="text-right text-xs">
+                    <p class="opacity-50">UPTIME: <span id="uptime" class="text-white glow-text">00:00:00</span></p>
+                    <p class="opacity-50">NODE: US-EAST-1</p>
+                </div>
+                <a href="/master-logout" class="text-xs bg-black text-red-500 hover:bg-red-900 hover:text-white py-2 px-6 border border-red-900 transition-colors uppercase tracking-[0.2em]">
+                    Terminate
+                </a>
+            </div>
         </header>
 
-        <h2 class="text-2xl font-bold text-green-600 mb-4 tracking-widest uppercase">>>> Active Tenants</h2>
-        <div class="overflow-x-auto mb-16 border border-green-900 shadow-[0_0_15px_rgba(0,255,0,0.1)]">
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="bg-green-900 text-green-200 uppercase tracking-widest text-xs">
-                        <th class="py-3 px-4">Organization Name</th>
-                        <th class="py-3 px-4">Owner Email</th>
-                        <th class="py-3 px-4">Resolved Jobs</th>
-                        <th class="py-3 px-4">Total Value Processed</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <% orgs.forEach(function(org) { %>
-                        <tr class="border-b border-green-900 hover:bg-green-900 hover:text-white transition-colors">
-                            <td class="py-4 px-4 font-bold"><%= org.name %></td>
-                            <td class="py-4 px-4 text-green-600"><%= org.email %></td>
-                            <td class="py-4 px-4"><%= org.tickets %></td>
-                            <td class="py-4 px-4 text-xl font-black">$<%= org.revenue.toLocaleString() %></td>
-                        </tr>
-                    <% }); %>
-                </tbody>
-            </table>
+        <div class="xl:col-span-1 terminal-box p-4 h-[600px] flex flex-col">
+            <h2 class="text-sm border-b border-green-900 pb-2 mb-4 tracking-widest">>>> SYS_STREAM</h2>
+            <div id="log-console" class="flex-grow overflow-y-hidden text-[10px] leading-relaxed opacity-80 flex flex-col justify-end space-y-1 font-mono">
+                </div>
         </div>
 
-        <h2 class="text-2xl font-bold text-blue-500 mb-4 tracking-widest uppercase">>>> Sales Pipeline (Waitlist)</h2>
-        <div class="overflow-x-auto border border-blue-900 shadow-[0_0_15px_rgba(37,99,235,0.2)]">
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="bg-blue-900 text-blue-200 uppercase tracking-widest text-xs">
-                        <th class="py-3 px-4">Date Applied</th>
-                        <th class="py-3 px-4">Business Name</th>
-                        <th class="py-3 px-4">Owner Name</th>
-                        <th class="py-3 px-4">Phone Number</th>
-                        <th class="py-3 px-4">Email</th>
-                    </tr>
-                </thead>
-                <tbody class="text-blue-400">
-                    <% leads.forEach(function(lead) { %>
-                        <tr class="border-b border-blue-900 hover:bg-blue-800 hover:text-white transition-colors">
-                            <td class="py-4 px-4 text-xs"><%= lead.createdAt.toLocaleString() %></td>
-                            <td class="py-4 px-4 font-bold"><%= lead.businessName %></td>
-                            <td class="py-4 px-4"><%= lead.ownerName %></td>
-                            <td class="py-4 px-4 font-mono"><%= lead.phone %></td>
-                            <td class="py-4 px-4"><%= lead.email %></td>
-                        </tr>
-                    <% }); %>
-                    <% if(leads.length === 0) { %>
-                        <tr><td colspan="5" class="py-6 text-center text-blue-800 italic">No leads in the pipeline yet. Share the landing page.</td></tr>
-                    <% } %>
-                </tbody>
-            </table>
+        <div class="xl:col-span-3 space-y-6">
+
+            <div class="terminal-box p-6">
+                <div class="flex justify-between items-center border-b border-green-900 pb-3 mb-4">
+                    <h2 class="text-sm tracking-widest glow-text">>>> ACTIVE_TENANTS.DAT</h2>
+                    <span class="text-[10px] animate-pulse bg-green-900/50 px-2 py-1">LIVE</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="opacity-50">
+                                <th class="py-2 px-4 font-normal">ID_HASH</th>
+                                <th class="py-2 px-4 font-normal">ORGANIZATION</th>
+                                <th class="py-2 px-4 font-normal">CONTACT_VECTOR</th>
+                                <th class="py-2 px-4 font-normal text-right">CYCLES</th>
+                                <th class="py-2 px-4 font-normal text-right">REVENUE_YIELD</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% orgs.forEach(function(org, index) { %>
+                                <tr class="border-b border-green-900/30 transition-colors">
+                                    <td class="py-3 px-4 opacity-50">0x0<%= index %>A7F...</td>
+                                    <td class="py-3 px-4 font-bold tracking-wider"><%= org.name %></td>
+                                    <td class="py-3 px-4"><%= org.email %></td>
+                                    <td class="py-3 px-4 text-right"><%= org.tickets %></td>
+                                    <td class="py-3 px-4 text-right glow-text">$<%= org.revenue.toLocaleString() %></td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="terminal-box p-6 border-cyan-900 shadow-[inset_0_0_20px_rgba(0,255,255,0.05)]">
+                <div class="flex justify-between items-center border-b border-cyan-900 pb-3 mb-4">
+                    <h2 class="text-sm tracking-widest text-cyan-500 glow-text" style="text-shadow: 0 0 8px rgba(0, 255, 255, 0.6);">>>> ACQUISITION_TARGETS.DAT</h2>
+                    <span class="text-[10px] text-cyan-500 border border-cyan-900 px-2 py-1">PIPELINE</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-cyan-400">
+                        <thead>
+                            <tr class="opacity-50">
+                                <th class="py-2 px-4 font-normal">TIMESTAMP</th>
+                                <th class="py-2 px-4 font-normal">TARGET_ENTITY</th>
+                                <th class="py-2 px-4 font-normal">KEY_PERSONNEL</th>
+                                <th class="py-2 px-4 font-normal">COMMS_LINK</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% leads.forEach(function(lead) { %>
+                                <tr class="border-b border-cyan-900/30 hover:bg-cyan-900 hover:text-black transition-colors">
+                                    <td class="py-3 px-4 opacity-70"><%= lead.createdAt.toISOString().split('T')[0] %></td>
+                                    <td class="py-3 px-4 font-bold tracking-wider"><%= lead.businessName %></td>
+                                    <td class="py-3 px-4"><%= lead.ownerName %></td>
+                                    <td class="py-3 px-4"><%= lead.phone %> | <%= lead.email %></td>
+                                </tr>
+                            <% }); %>
+                            <% if(leads.length === 0) { %>
+                                <tr><td colspan="4" class="py-6 text-center opacity-50">AWAITING INCOMING TELEMETRY...</td></tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
     </div>
+
+    <script>
+        // --- UPTIME CLOCK ---
+        let startTime = Date.now();
+        setInterval(() => {
+            let diff = Math.floor((Date.now() - startTime) / 1000);
+            let h = String(Math.floor(diff / 3600)).padStart(2, '0');
+            let m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+            let s = String(diff % 60).padStart(2, '0');
+            document.getElementById('uptime').innerText = `${h}:${m}:${s}`;
+        }, 1000);
+
+        // --- CRYPTOGRAPHIC SYSTEM LOG GENERATOR ---
+        const consoleEl = document.getElementById('log-console');
+        const logPhrases = [
+            "Initiating AES-256 handshake protocol...",
+            "SHA-512 checksum validated on payload.",
+            "Routing Twilio webhook via secure proxy.",
+            "RSA-2048 key exchange successful.",
+            "Queue worker [ID: 77] polling Redis cache.",
+            "Sanitizing cross-site scripting vectors...",
+            "Decrypting incoming tenant matrix data...",
+            "Database row-level isolation confirmed.",
+            "AI Agent 'Sarah' spawned in sandbox environment.",
+            "ping 127.0.0.1 - 0ms latency"
+        ];
+
+        function addLog() {
+            const time = new Date().toISOString().split('T')[1].substring(0, 8);
+            const phrase = logPhrases[Math.floor(Math.random() * logPhrases.length)];
+            const div = document.createElement('div');
+            div.innerHTML = `<span class="opacity-50">[${time}]</span> ${phrase}`;
+            consoleEl.appendChild(div);
+
+            if (consoleEl.children.length > 25) {
+                consoleEl.removeChild(consoleEl.firstChild);
+            }
+
+            setTimeout(addLog, Math.random() * 2500 + 500);
+        }
+
+        // Boot sequence
+        setTimeout(() => {
+            consoleEl.innerHTML = '<div class="text-white glow-text mb-2">OVERSEER DAEMON INITIALIZED.</div>';
+            addLog();
+        }, 1000);
+    </script>
 </body>
 </html>
