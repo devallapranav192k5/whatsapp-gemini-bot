@@ -9,9 +9,17 @@
     <style>
         body { background-color: #020617; font-family: 'Inter', sans-serif; color: white; }
         .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.05); }
-        .ticket-card:hover { border-color: #3b82f6; transform: scale(1.01); transition: all 0.2s ease; }
-        /* FIXED: Revenue glow is now perfectly matched to emerald */
+        .ticket-card:hover { border-color: #3b82f6; transform: translateY(-2px); box-shadow: 0 10px 20px -10px rgba(59, 130, 246, 0.2); transition: all 0.3s ease; }
         .revenue-glow { text-shadow: 0 0 20px rgba(52, 211, 153, 0.4); }
+
+        /* 🚨 THE HEARTBEAT DOTS */
+        @keyframes heartbeat {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.8); }
+        }
+        .status-dot { animation: heartbeat 2s infinite ease-in-out; }
+        .status-dot-fast { animation: heartbeat 1s infinite ease-in-out; }
+
         .pulse { animation: pulse-animation 2s infinite; }
         @keyframes pulse-animation { 
             0% { box-shadow: 0 0 0 0px rgba(59, 130, 246, 0.4); }
@@ -24,8 +32,13 @@
 
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
             <div>
-                <h1 class="text-3xl font-black tracking-tight"><%= businessName %> <span class="text-blue-500 font-light">Command Center</span></h1>
-                <p class="text-slate-500 text-sm mt-1">Operational status: <span class="text-green-500 font-bold">Active & Encrypted</span></p>
+                <h1 class="text-3xl font-black tracking-tight flex items-baseline gap-2">
+                    <%= businessName %> 
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-500 font-bold uppercase tracking-widest text-lg ml-2 border-l border-slate-700 pl-3">Command Center</span>
+                </h1>
+                <p class="text-slate-500 text-sm mt-1 flex items-center gap-2">
+                    Operational status: <span class="text-green-500 font-bold flex items-center gap-1"><span class="w-2 h-2 bg-green-500 rounded-full status-dot inline-block"></span> Active & Encrypted</span>
+                </p>
             </div>
             <div class="flex gap-3">
                 <a href="/analytics" class="glass px-5 py-2 rounded-lg text-sm font-bold border-indigo-500/20 text-indigo-400 hover:bg-indigo-500 hover:text-white transition-all flex items-center gap-2">
@@ -68,7 +81,7 @@
 
             <div class="space-y-6">
                 <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                    <span class="w-2 h-2 bg-red-500 rounded-full"></span> Incoming Tickets
+                    <span class="w-2 h-2 bg-red-500 rounded-full status-dot-fast"></span> Incoming Tickets
                 </h3>
                 <% tickets.filter(t => t.status === 'Open').forEach(function(ticket) { %>
                     <div class="glass p-6 rounded-xl border-l-2 border-red-500 ticket-card">
@@ -98,7 +111,7 @@
 
             <div class="space-y-6">
                 <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                    <span class="w-2 h-2 bg-yellow-500 rounded-full"></span> Trucks Dispatched
+                    <span class="w-2 h-2 bg-yellow-500 rounded-full status-dot"></span> Trucks Dispatched
                 </h3>
                 <% tickets.filter(t => t.status === 'Dispatched').forEach(function(ticket) { %>
                     <div class="glass p-6 rounded-xl border-l-2 border-yellow-500 opacity-90 ticket-card">
@@ -112,7 +125,9 @@
             </div>
 
             <div class="space-y-6">
-                <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest">✅ Past 24h Resolved</h3>
+                <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                    <span class="w-2 h-2 bg-emerald-500 rounded-full status-dot"></span> Past 24h Resolved
+                </h3>
                 <div class="glass p-4 rounded-xl space-y-3 max-h-[500px] overflow-y-auto">
                     <% tickets.filter(t => t.status === 'Resolved').forEach(function(ticket) { %>
                         <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800 flex justify-between items-center opacity-60">
