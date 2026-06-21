@@ -3,91 +3,105 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DispatchAI - The Employee Who Never Sleeps</title>
+    <title>DispatchAI | The Future of Home Service Operations</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style> body { background-color: #0f172a; color: white; scroll-behavior: smooth; } </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Poppins:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root { --accent: #3b82f6; --bg: #020617; }
+        body { background-color: var(--bg); font-family: 'Inter', sans-serif; color: #f8fafc; overflow-x: hidden; }
+        .glass { background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .glow { box-shadow: 0 0 20px rgba(59, 130, 246, 0.3); }
+        .hero-gradient { background: radial-gradient(circle at 50% -20%, rgba(59, 130, 246, 0.15) 0%, transparent 70%); }
+        .text-gradient { background: linear-gradient(to bottom right, #fff 30%, #94a3b8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .card-hover:hover { transform: translateY(-5px); border-color: var(--accent); background: rgba(30, 41, 59, 0.8); }
+        input:focus { box-shadow: 0 0 0 2px var(--accent); }
+    </style>
 </head>
-<body class="font-sans antialiased">
+<body class="hero-gradient">
 
-    <nav class="max-w-7xl mx-auto px-6 py-6 flex justify-between items-center">
-        <div class="text-2xl font-black tracking-tighter">Dispatch<span class="text-blue-500">AI</span></div>
-        <div class="space-x-4">
-            <a href="/login" class="text-gray-300 hover:text-white font-semibold transition-colors">Client Login</a>
-            <a href="#waitlist" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-full font-bold shadow-lg transition-all border border-blue-400">Join Beta</a>
+    <nav class="max-w-7xl mx-auto px-8 py-8 flex justify-between items-center relative z-10">
+        <div class="text-2xl font-extrabold tracking-tighter font-['Poppins']">Dispatch<span class="text-blue-500">AI</span></div>
+        <div class="flex items-center space-x-8">
+            <a href="/login" class="text-sm font-semibold text-slate-400 hover:text-white transition-all">Client Login</a>
+            <a href="#waitlist" class="glass px-6 py-2.5 rounded-full text-sm font-bold hover:bg-blue-600 transition-all border border-blue-500/30">Join the Beta</a>
         </div>
     </nav>
 
-    <header class="max-w-5xl mx-auto px-6 py-20 text-center">
-        <% if (success) { %>
-            <div class="bg-green-900 border border-green-500 text-green-200 px-6 py-4 rounded-lg mb-10 inline-block animate-pulse font-bold tracking-wide">
-                ✅ Application Received! Victor from our Sales Team will be in touch shortly.
-            </div>
-        <% } %>
-
-        <h1 class="text-5xl md:text-7xl font-black mb-6 leading-tight">Stop Missing Calls. <br><span class="text-blue-400">Start Booking Jobs.</span></h1>
-        <p class="text-xl text-gray-400 mb-10 max-w-3xl mx-auto">Don't hire another dispatcher. DispatchAI uses conversational intelligence to instantly reply to your customers, quote your fees, and dispatch trucks to their location 24/7/365.</p>
-
-        <div class="flex flex-col sm:flex-row justify-center gap-4">
-            <a href="#waitlist" class="bg-blue-600 hover:bg-blue-500 text-white text-lg px-8 py-4 rounded-lg font-bold shadow-[0_0_20px_rgba(37,99,235,0.4)] transition-all">Get Early Access</a>
-            <a href="#features" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white text-lg px-8 py-4 rounded-lg font-bold transition-all">How it works</a>
-        </div>
-    </header>
-
-    <section id="features" class="bg-gray-900 py-20 border-t border-b border-gray-800">
-        <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-10">
-            <div class="bg-gray-800 p-8 rounded-xl border-t-4 border-blue-500 shadow-xl">
-                <div class="text-4xl mb-4">🤖</div>
-                <h3 class="text-2xl font-bold mb-3">AI Triage</h3>
-                <p class="text-gray-400">Our engine parses frantic text messages, identifies the emergency, quotes your dispatch fee, and predicts the exact tools your truck needs.</p>
-            </div>
-            <div class="bg-gray-800 p-8 rounded-xl border-t-4 border-green-500 shadow-xl">
-                <div class="text-4xl mb-4">⭐</div>
-                <h3 class="text-2xl font-bold mb-3">SEO Automator</h3>
-                <p class="text-gray-400">The second your tech marks a job 'Resolved', our system automatically texts the homeowner a link requesting a 5-star Google Review.</p>
-            </div>
-            <div class="bg-gray-800 p-8 rounded-xl border-t-4 border-purple-500 shadow-xl">
-                <div class="text-4xl mb-4">📊</div>
-                <h3 class="text-2xl font-bold mb-3">LTV Analytics</h3>
-                <p class="text-gray-400">Stop flying blind. Our live dashboard tracks your Customer Lifetime Value, proving exactly how much revenue our AI is generating for you.</p>
-            </div>
-        </div>
-    </section>
-
-    <section id="waitlist" class="py-24 max-w-3xl mx-auto px-6">
-        <div class="bg-gray-800 p-10 rounded-2xl border border-gray-700 shadow-2xl relative overflow-hidden">
-            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 to-purple-600"></div>
-
-            <h2 class="text-3xl font-black mb-2">Apply for the Private Beta</h2>
-            <p class="text-gray-400 mb-8">We are onboarding 5 new Home Service companies this week. Reserve your spot to fully automate your dispatch operations.</p>
-
-            <form action="/api/waitlist" method="POST" class="space-y-5">
-                <div>
-                    <label class="block text-gray-300 text-sm font-bold mb-2 uppercase tracking-wider">Business Name</label>
-                    <input type="text" name="businessName" required placeholder="e.g. Pranav's Premium Plumbing" class="w-full p-4 rounded-lg bg-gray-900 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
+    <main class="max-w-6xl mx-auto px-8 pt-20 pb-32 relative z-10">
+        <div class="text-center mb-24">
+            <% if (success) { %>
+                <div class="inline-block px-4 py-2 rounded-full bg-green-500/10 border border-green-500/50 text-green-400 text-xs font-bold mb-8 animate-bounce">
+                    🚀 APPLICATION RECEIVED. OUR TEAM WILL REACH OUT IN 24H.
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div>
-                        <label class="block text-gray-300 text-sm font-bold mb-2 uppercase tracking-wider">Owner Name</label>
-                        <input type="text" name="ownerName" required class="w-full p-4 rounded-lg bg-gray-900 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
+            <% } %>
+            <h1 class="text-6xl md:text-8xl font-extrabold mb-8 text-gradient tracking-tight leading-[1.1]">
+                Sarah is your next <br> <span class="text-blue-500">best employee.</span>
+            </h1>
+            <p class="text-xl text-slate-400 max-w-2xl mx-auto mb-12 font-light leading-relaxed">
+                DispatchAI handles the calls you miss. Sarah triages emergencies, quotes your specific fees, and dispatches trucks—instantly. 
+            </p>
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <a href="#waitlist" class="bg-blue-600 hover:bg-blue-500 text-white px-10 py-5 rounded-xl font-bold text-lg glow transition-all">Apply for Access</a>
+                <a href="#" class="glass text-white px-10 py-5 rounded-xl font-bold text-lg hover:bg-slate-800 transition-all">View Demo</a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-32">
+            <div class="glass p-8 rounded-2xl card-hover transition-all">
+                <div class="w-12 h-12 bg-blue-500/20 rounded-lg flex items-center justify-center mb-6 text-blue-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-3">Instant Triage</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Sarah identifies emergencies in seconds, gathering location, issue severity, and tool requirements while you sleep.</p>
+            </div>
+            <div class="glass p-8 rounded-2xl card-hover transition-all">
+                <div class="w-12 h-12 bg-indigo-500/20 rounded-lg flex items-center justify-center mb-6 text-indigo-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-3">SEO Autopilot</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Upon job completion, Sarah automatically requests 5-star reviews via SMS, building your localized search dominance.</p>
+            </div>
+            <div class="glass p-8 rounded-2xl card-hover transition-all">
+                <div class="w-12 h-12 bg-purple-500/20 rounded-lg flex items-center justify-center mb-6 text-purple-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-3">LTV Analytics</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Track every dollar Sarah generates. See repeat customer rates and lifetime value in a dashboard built for scale.</p>
+            </div>
+        </div>
+
+        <section id="waitlist" class="max-w-2xl mx-auto">
+            <div class="glass p-12 rounded-3xl relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent"></div>
+                <h2 class="text-3xl font-bold mb-8 text-center">Private Beta Application</h2>
+                <form action="/api/waitlist" method="POST" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-widest">Business Name</label>
+                            <input type="text" name="businessName" required class="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-white outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-widest">Your Name</label>
+                            <input type="text" name="ownerName" required class="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-white outline-none">
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-gray-300 text-sm font-bold mb-2 uppercase tracking-wider">Contact Phone</label>
-                        <input type="tel" name="phone" required class="w-full p-4 rounded-lg bg-gray-900 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
+                        <label class="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-widest">Work Email</label>
+                        <input type="email" name="email" required class="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-white outline-none">
                     </div>
-                </div>
-                <div>
-                    <label class="block text-gray-300 text-sm font-bold mb-2 uppercase tracking-wider">Work Email</label>
-                    <input type="email" name="email" required class="w-full p-4 rounded-lg bg-gray-900 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-                </div>
-                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-black text-xl py-4 rounded-lg transition-all shadow-lg mt-4">
-                    Submit Application
-                </button>
-            </form>
-        </div>
-    </section>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-widest">Contact Phone</label>
+                        <input type="tel" name="phone" required class="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-white outline-none">
+                    </div>
+                    <button type="submit" class="w-full bg-white text-black font-extrabold py-5 rounded-xl hover:bg-slate-200 transition-all text-lg">Apply for Access</button>
+                </form>
+            </div>
+        </section>
+    </main>
 
-    <footer class="text-center py-8 text-gray-500 text-sm border-t border-gray-800">
-        &copy; 2026 DispatchAI Technologies. Built for speed.
+    <footer class="text-center py-20 text-slate-600 text-xs tracking-widest">
+        &copy; 2026 DISPATCH AI TECHNOLOGIES. ALL RIGHTS RESERVED.
     </footer>
+
 </body>
 </html>

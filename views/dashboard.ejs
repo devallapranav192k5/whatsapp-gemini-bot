@@ -3,130 +3,140 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= businessName %> - Command Center</title>
+    <title>Command Center | DispatchAI</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style> body { background-color: #111827; color: white; } </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #020617; font-family: 'Inter', sans-serif; color: white; }
+        .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .ticket-card:hover { border-color: #3b82f6; transform: scale(1.01); transition: all 0.2s ease; }
+        .revenue-glow { text-shadow: 0 0 15px rgba(34, 197, 94, 0.4); }
+        .pulse { animation: pulse-animation 2s infinite; }
+        @keyframes pulse-animation { 
+            0% { box-shadow: 0 0 0 0px rgba(59, 130, 246, 0.4); }
+            100% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+        }
+    </style>
 </head>
-<body class="p-6">
+<body class="p-4 md:p-8">
     <div class="max-w-7xl mx-auto">
 
-        <header class="mb-6 flex justify-between items-center border-b border-gray-700 pb-4">
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
             <div>
-                <h1 class="text-3xl font-bold text-white"><%= businessName %> <span class="text-blue-500">Command Center</span></h1>
-                <div class="text-sm text-green-400 mt-1 font-mono flex items-center">
-                    <span class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
-                    Tenant ID Verified • Secure Connection
-                </div>
+                <h1 class="text-3xl font-black tracking-tight"><%= businessName %> <span class="text-blue-500 font-light">Command Center</span></h1>
+                <p class="text-slate-500 text-sm mt-1">Operational status: <span class="text-green-500 font-bold">Active & Encrypted</span></p>
             </div>
-            <div class="flex space-x-3">
-                <a href="/analytics" class="text-sm bg-indigo-700 hover:bg-indigo-600 text-white py-2 px-4 rounded transition-all border border-indigo-500 shadow-md flex items-center font-bold">
+            <div class="flex gap-3">
+                <a href="/analytics" class="glass px-5 py-2 rounded-lg text-sm font-bold border-indigo-500/20 text-indigo-400 hover:bg-indigo-500 hover:text-white transition-all flex items-center gap-2">
                     📊 Analytics
                 </a>
-                <a href="/settings" class="text-sm bg-gray-700 hover:bg-gray-600 text-white py-2 px-4 rounded transition-all border border-gray-600 shadow-md flex items-center">
+                <a href="/settings" class="glass px-5 py-2 rounded-lg text-sm font-bold border-slate-700 text-slate-400 hover:bg-slate-700 hover:text-white transition-all flex items-center gap-2">
                     ⚙️ Settings
                 </a>
-                <form action="/logout" method="GET">
-                    <button type="submit" class="text-sm bg-gray-700 hover:bg-red-600 text-white py-2 px-4 rounded transition-all border border-gray-600 shadow-md">
-                        Secure Logout
-                    </button>
-                </form>
+                <a href="/logout" class="glass px-5 py-2 rounded-lg text-sm font-bold border-red-500/20 text-red-500 hover:bg-red-500 hover:text-white transition-all">Logout</a>
             </div>
         </header>
 
-        <div class="mb-8 bg-gray-800 p-6 rounded-lg border border-gray-700 shadow-xl flex flex-col md:flex-row items-center justify-between border-l-4 border-green-500">
-            <div class="mb-4 md:mb-0">
-                <h2 class="text-gray-400 text-sm font-bold uppercase tracking-wider mb-1">Total Dispatch Revenue</h2>
-                <div class="text-5xl font-black text-green-400">$<%= totalRevenue.toLocaleString() %></div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="md:col-span-2 glass p-8 rounded-2xl border-l-4 border-green-500 shadow-2xl flex flex-col justify-between">
+                <div>
+                    <h2 class="text-slate-400 text-xs font-bold uppercase tracking-widest mb-2">Total Managed Revenue</h2>
+                    <div class="text-6xl font-black text-white revenue-glow">$<%= totalRevenue.toLocaleString() %></div>
+                </div>
+                <div class="flex gap-10 mt-8">
+                    <div>
+                        <p class="text-slate-500 text-xs uppercase font-bold tracking-widest">Base Fee</p>
+                        <p class="text-xl font-bold"><%= dispatchFee %></p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs uppercase font-bold tracking-widest">Total Conversions</p>
+                        <p class="text-xl font-bold"><%= tickets.filter(t => t.status === 'Resolved').length %></p>
+                    </div>
+                </div>
             </div>
-            <div class="text-right flex space-x-8">
-                <div>
-                    <p class="text-gray-400 text-sm uppercase tracking-wider font-bold mb-1">Fee Configured</p>
-                    <p class="text-2xl text-white font-bold"><%= dispatchFee %></p>
+            <div class="glass p-8 rounded-2xl border-t-4 border-blue-500 flex flex-col justify-center items-center text-center">
+                <div class="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mb-4 pulse">
+                    <svg class="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                 </div>
-                <div>
-                    <p class="text-gray-400 text-sm uppercase tracking-wider font-bold mb-1">Jobs Resolved</p>
-                    <p class="text-2xl text-white font-bold"><%= tickets.filter(t => t.status === 'Resolved').length %></p>
-                </div>
+                <h3 class="text-lg font-bold">AI Active</h3>
+                <p class="text-slate-500 text-sm">Sarah is monitoring your Twilio line for new emergencies.</p>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="bg-gray-800 p-5 rounded-lg border-t-4 border-red-500 shadow-xl">
-                <h2 class="text-xl font-bold mb-4 flex items-center justify-between">
-                    Incoming Emergencies
-                    <span class="bg-red-500 text-white text-xs px-2 py-1 rounded-full animate-pulse">ACTION REQ</span>
-                </h2>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
+            <div class="space-y-6">
+                <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                    <span class="w-2 h-2 bg-red-500 rounded-full"></span> Incoming Tickets
+                </h3>
                 <% tickets.filter(t => t.status === 'Open').forEach(function(ticket) { %>
-                    <div class="bg-gray-700 p-4 rounded-md mb-4 shadow-lg border-l-4 border-red-500 relative">
-                        <div class="flex justify-between items-start mb-2">
-                            <h3 class="font-bold text-lg"><%= ticket.clientName || 'Unknown Caller' %></h3>
-                            <span class="text-xs bg-gray-600 px-2 py-1 rounded"><%= ticket.issueType || 'Evaluating' %></span>
+                    <div class="glass p-6 rounded-xl border-l-2 border-red-500 ticket-card">
+                        <div class="flex justify-between items-start mb-4">
+                            <h4 class="font-bold text-lg"><%= ticket.clientName || 'Caller Triage' %></h4>
+                            <span class="text-[10px] bg-red-500/20 text-red-400 px-2 py-1 rounded-full font-black uppercase"><%= ticket.issueType || 'Evaluating' %></span>
                         </div>
-                        <p class="text-sm text-gray-300 mb-1">📍 <strong>Location:</strong> <%= ticket.location || 'Pending' %></p>
-                        <p class="text-sm text-gray-400 mb-3">💬 "<%= ticket.details || 'Awaiting details' %>"</p>
+                        <p class="text-slate-400 text-sm mb-4 italic">"<%= ticket.details %>"</p>
+                        <div class="text-xs text-slate-500 flex items-center gap-2 mb-6">
+                            📍 <%= ticket.location %>
+                        </div>
 
-                        <% if (ticket.essentialTools && ticket.essentialTools.length > 0) { %>
-                            <div class="mb-4 bg-gray-800 p-2 rounded border border-gray-600">
-                                <span class="text-xs text-gray-400 block mb-2 uppercase tracking-wider font-bold">🧰 Required Loadout:</span>
-                                <div class="flex flex-wrap gap-2">
-                                    <% ticket.essentialTools.forEach(function(tool) { %>
-                                        <span class="bg-blue-900 text-blue-200 text-xs px-2 py-1 rounded-full border border-blue-700 shadow-sm"><%= tool %></span>
-                                    <% }); %>
-                                </div>
-                            </div>
-                        <% } %>
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            <% if (ticket.essentialTools) { %>
+                                <% ticket.essentialTools.forEach(function(tool) { %>
+                                    <span class="bg-slate-800 text-slate-300 px-3 py-1 rounded-md text-[10px] font-bold border border-slate-700"><%= tool %></span>
+                                <% }); %>
+                            <% } %>
+                        </div>
 
-                        <button onclick="updateStatus('<%= ticket._id %>', 'dispatch')" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 px-4 rounded transition-all text-lg shadow-md mt-2">
-                            ✅ DISPATCH TRUCK
+                        <button onclick="updateStatus('<%= ticket._id %>', 'dispatch')" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-lg font-bold shadow-lg transition-all">
+                            Confirm Dispatch
                         </button>
                     </div>
                 <% }); %>
-                <% if(tickets.filter(t => t.status === 'Open').length === 0) { %>
-                    <p class="text-gray-500 italic text-center">No open tickets. Coast is clear.</p>
-                <% } %>
             </div>
 
-            <div class="bg-gray-800 p-5 rounded-lg border-t-4 border-yellow-500 shadow-xl">
-                <h2 class="text-xl font-bold mb-4">🚚 Trucks En Route</h2>
+            <div class="space-y-6">
+                <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                    <span class="w-2 h-2 bg-yellow-500 rounded-full"></span> Trucks Dispatched
+                </h3>
                 <% tickets.filter(t => t.status === 'Dispatched').forEach(function(ticket) { %>
-                    <div class="bg-gray-700 p-4 rounded-md mb-4 border-l-4 border-yellow-500 opacity-80">
-                        <h3 class="font-bold"><%= ticket.clientName || 'Unknown Caller' %></h3>
-                        <p class="text-sm text-gray-300">📍 <%= ticket.location %></p>
-                        <% if (ticket.essentialTools && ticket.essentialTools.length > 0) { %>
-                            <p class="text-xs text-gray-400 mt-2 truncate">🧰 <%= ticket.essentialTools.join(', ') %></p>
-                        <% } %>
-                        <button onclick="updateStatus('<%= ticket._id %>', 'resolve')" class="mt-3 w-full bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded text-sm transition-all shadow-md">
-                            Mark as Resolved
+                    <div class="glass p-6 rounded-xl border-l-2 border-yellow-500 opacity-90 ticket-card">
+                        <h4 class="font-bold"><%= ticket.clientName %></h4>
+                        <p class="text-slate-400 text-sm mb-4"><%= ticket.location %></p>
+                        <button onclick="updateStatus('<%= ticket._id %>', 'resolve')" class="w-full bg-slate-800 hover:bg-green-600 text-white py-2 rounded-lg text-sm font-bold transition-all">
+                            Mark Resolved
                         </button>
                     </div>
                 <% }); %>
             </div>
 
-            <div class="bg-gray-800 p-5 rounded-lg border-t-4 border-gray-600 shadow-xl">
-                <h2 class="text-xl font-bold mb-4 text-gray-400">✅ Completed Jobs</h2>
-                <% tickets.filter(t => t.status === 'Resolved').forEach(function(ticket) { %>
-                    <div class="bg-gray-900 p-3 rounded-md mb-3 opacity-50 text-sm">
-                        <span class="font-bold text-green-500"><%= dispatchFee %></span> - <span class="font-bold text-gray-400"><%= ticket.clientName || 'Unknown' %></span> (<%= ticket.issueType %>)
-                    </div>
-                <% }); %>
+            <div class="space-y-6">
+                <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest">✅ Past 24h Resolved</h3>
+                <div class="glass p-4 rounded-xl space-y-3 max-h-[500px] overflow-y-auto">
+                    <% tickets.filter(t => t.status === 'Resolved').forEach(function(ticket) { %>
+                        <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800 flex justify-between items-center opacity-60">
+                            <div>
+                                <p class="text-xs font-bold"><%= ticket.clientName %></p>
+                                <p class="text-[10px] text-slate-600"><%= ticket.issueType %></p>
+                            </div>
+                            <span class="text-green-500 font-bold text-xs">+$<%= dispatchFee %></span>
+                        </div>
+                    <% }); %>
+                </div>
             </div>
+
         </div>
     </div>
 
     <script>
         async function updateStatus(ticketId, action) {
+            const btn = event.target;
+            btn.innerHTML = "Processing...";
+            btn.disabled = true;
             try {
                 const response = await fetch(`/api/${action}/${ticketId}`, { method: 'POST' });
-                if (response.status === 401 || response.status === 403) {
-                    window.location.href = '/login';
-                    return;
-                }
-                if (response.ok) { window.location.reload(); } 
-            } catch (error) { 
-                console.error('Error updating ticket:', error); 
-                alert('Connection error.'); 
-            }
+                if (response.ok) { window.location.reload(); }
+            } catch (err) { alert('Connection error'); btn.disabled = false; }
         }
     </script>
 </body>
