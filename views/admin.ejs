@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OVERSEER // SYSTEM ROOT</title>
+    <title>GOD MODE // SYSTEM ROOT</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=VT323&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <style>
-        :root { --matrix-green: #00ff41; --matrix-dark: #003b00; --bg: #050505; }
+        :root { --matrix-green: #00ff41; --matrix-dark: #003b00; --pipeline-blue: #06b6d4; --bg: #050505; }
         body { 
             background-color: var(--bg); 
             color: var(--matrix-green); 
@@ -47,7 +47,12 @@
         }
 
         table th { border-bottom: 1px dashed var(--matrix-dark); }
+
+        /* 🟩 GLOBAL HOVER (TENANTS TABLE) */
         table tr:hover td { background-color: var(--matrix-green); color: black; cursor: crosshair; }
+
+        /* 🟦 PIPELINE (BLUE) HOVER OVERRIDE */
+        .pipeline-container table tr:hover td { background-color: var(--pipeline-blue) !important; color: black !important; }
 
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #000; }
@@ -62,7 +67,7 @@
 
         <header class="xl:col-span-4 terminal-box p-6 flex flex-col md:flex-row justify-between items-start md:items-end mb-4">
             <div>
-                <h1 class="text-5xl font-['VT323'] tracking-widest glow-text flicker">OVERSEER // ROOT</h1>
+                <h1 class="text-5xl font-['VT323'] tracking-widest glow-text flicker">GOD MODE // ROOT</h1>
                 <p class="text-xs mt-2 opacity-70">GLOBAL SAAS TENANT & PIPELINE MONITORING [ENCRYPTED]</p>
             </div>
             <div class="flex items-center gap-6 mt-4 md:mt-0">
@@ -115,7 +120,7 @@
                 </div>
             </div>
 
-            <div class="terminal-box p-6 border-cyan-900 shadow-[inset_0_0_20px_rgba(0,255,255,0.05)]">
+            <div class="terminal-box p-6 pipeline-container border-cyan-900 shadow-[inset_0_0_20px_rgba(0,255,255,0.05)]">
                 <div class="flex justify-between items-center border-b border-cyan-900 pb-3 mb-4">
                     <h2 class="text-sm tracking-widest text-cyan-500 glow-text" style="text-shadow: 0 0 8px rgba(0, 255, 255, 0.6);">>>> ACQUISITION_TARGETS.DAT</h2>
                     <span class="text-[10px] text-cyan-500 border border-cyan-900 px-2 py-1">PIPELINE</span>
@@ -132,7 +137,7 @@
                         </thead>
                         <tbody>
                             <% leads.forEach(function(lead) { %>
-                                <tr class="border-b border-cyan-900/30 hover:bg-cyan-900 hover:text-black transition-colors">
+                                <tr class="border-b border-cyan-900/30 transition-colors">
                                     <td class="py-3 px-4 opacity-70"><%= lead.createdAt.toISOString().split('T')[0] %></td>
                                     <td class="py-3 px-4 font-bold tracking-wider"><%= lead.businessName %></td>
                                     <td class="py-3 px-4"><%= lead.ownerName %></td>
