@@ -440,7 +440,7 @@ app.post("/api/resolve/:id", requireAuth, async (req, res) => {
             } catch (err) {
                 console.error(err.message);
             }
-        }, 30000);
+        }, 7200000);
 
         res.json({ success: true });
     } catch (error) {
